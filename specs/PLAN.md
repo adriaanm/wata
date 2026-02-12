@@ -17,16 +17,16 @@ This document tracks the progress of distilling formal specifications from the W
 
 ## Next Steps
 
-### Phase 1: Foundation (Current Phase)
+### Phase 1: Foundation ✅ Complete
 - [x] Review Specl examples and syntax more thoroughly
-- [ ] Create auth state machine spec first (simpler than sync)
-- [ ] Verify invariants hold before adding complex behaviors
-- [ ] Establish pattern for Wata Specl specs
+- [x] Create auth state machine spec first (simpler than sync)
+- [x] Verify invariants hold before adding complex behaviors
+- [x] Establish pattern for Wata Specl specs
 
 ### Phase 2: Expand to Other Subsystems
-- [ ] Room membership (join → invite → leave)
-- [ ] Receipt propagation
-- [ ] DM room deduplication
+- [x] Room membership (join → invite → leave) ✅ room-membership.specl
+- [x] Receipt propagation ✅ receipts.specl
+- [x] DM room deduplication ✅ dm-deduplication.specl
 - [ ] Event ordering and deduplication
 
 ### Phase 3: Full Sync Protocol
