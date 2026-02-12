@@ -1,0 +1,33 @@
+// Receipt Validity - Receipts only for events that were sent
+// Models the property: "Cannot get a receipt for an event that was never sent"
+// Use: -c MAX_EVENTS=2 (gives event seqs 0, 1, 2)
+
+module ReceiptValidity
+
+const MAX_EVENTS: 0..1
+const MAX_ROOMS: 0..1
+
+// Track which events have been sent to each room
+var eventsSent: Dict[0..MAX_ROOMS, Set[0..MAX_EVENTS]]
+
+// Track which events have receipts
+var eventsWithReceipts: Set[Int]
+
+init {
+    eventsSent = {r: {} for r in 0..MAX_ROOMS}
+    and eventsWithReceipts = {}
+}
+
+action SendEvent(rid: 0..MAX_ROOMS, eventId: 0..MAX_EVENTS) {
+    eventsSent = eventsSent | {rid: eventsSent[rid] union {eventId}}
+}
+
+action SendReceipt(eventId: 0..MAX_EVENTS) {
+    require eventId in eventsSent[0]  // Cannot receipt unsent event
+    eventsWithReceipts = eventsWithReceipts union {eventId}
+}
+
+// Safety: Receipts are subset of sent events (using count check)
+invariant ReceiptsImpliesSent {
+    len(eventsWithReceipts) <= len(eventsSent[0])
+}

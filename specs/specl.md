@@ -62,6 +62,13 @@ action Name(params) {        // Parameters with types/ranges
 invariant Name { expression }  // Safety property (holds in all reachable states)
 
 all x in set: P(x)        // Universal quantifier
+any x in set: P(x)        // Existential quantifier
+```
+
+**Bidirectional Implication:**
+```specl
+// "iff" is supported for "if and only if"
+(e in seenEvents) iff inTimeline[e]
 ```
 
 ## Key Differences from TLA+
@@ -143,3 +150,69 @@ action Start(p: 0..1) {
 4. **Helper functions** - Can't use `let` in actions; use `func` for reusable logic
 5. **Test frequently** - Use small constants (N=2), run checker often
 6. **Focus on invariants first** - Define safety properties, then build actions
+
+## Sequence Patterns
+
+### Sequence Operations (from SeqTest.specl, ChainReplication.specl)
+
+**Create and append:**
+```specl
+var msgs: Seq[0..2]
+init { msgs = [] }
+action Send(v: 0..2) {
+    require len(msgs) < 3  // Bound sequence size
+    msgs = msgs ++ [v]  // Append to end
+}
+```
+
+**Head/tail operations:**
+```specl
+action Receive() {
+    require len(msgs) > 0
+    value = head(msgs) and msgs = tail(msgs)  // Pop from front
+}
+```
+
+**Caution: Direct indexing** - `seq[i]` in invariants can cause index out of bounds errors.
+Use `len()`, `head()`, `tail()` instead, or use Dict+Set to model sequences.
+
+## Deduplication Patterns
+
+### Set + Dict for Membership Tracking (from event-deduplication.specl)
+
+**State:**
+```specl
+var seenEvents: Set[0..MAX_EVENTS]      // What we've received
+var inTimeline: Dict[0..MAX_EVENTS, Bool]   // What's in timeline
+```
+
+**New event (append):**
+```specl
+action ReceiveNewEvent(eventId: 0..MAX_EVENTS) {
+    require not (eventId in seenEvents)
+    seenEvents = seenEvents union {eventId}
+    and inTimeline = inTimeline | {eventId: true}
+}
+```
+
+**Duplicate event (skip):**
+```specl
+action ReceiveDuplicate(eventId: 0..MAX_EVENTS) {
+    require eventId in seenEvents
+    // No state change - event is skipped
+}
+```
+
+**Invariant (consistency):**
+```specl
+invariant SeenConsistent {
+    all e in 0..MAX_EVENTS:
+        (e in seenEvents) iff inTimeline[e]
+}
+```
+
+**Why this works:**
+- `seenEvents` tracks what we've received (set operations: `in`, `union`)
+- `inTimeline` tracks what's in the timeline (dict access: `inTimeline[e]`)
+- `iff` ensures bidirectional consistency
+- Duplicate action can fire but doesn't change state

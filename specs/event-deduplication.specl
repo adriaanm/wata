@@ -1,0 +1,46 @@
+// Event Deduplication - Timeline uniqueness guarantee
+// Models the deduplication check in SyncEngine.processSyncResponse()
+// Use: -c MAX_EVENTS=1 (gives event IDs 0, 1)
+//
+// Based on incremental-sync.md:
+// - Step 5: "Deduplication: Check if event_id already in room.timeline"
+// - "If duplicate: Skip (log warning)"
+// - "If new: Append to room.timeline array"
+//
+// Safety Property: Timeline never contains duplicate event IDs
+
+module EventDeduplication
+
+// Upper bound on event ID (0..MAX_EVENTS gives MAX_EVENTS+1 possible IDs)
+const MAX_EVENTS: 0..1
+
+// Track which events we've received (for deduplication check)
+var seenEvents: Set[0..MAX_EVENTS]
+
+// For each event, track if it's in timeline (used for uniqueness check)
+var inTimeline: Dict[0..MAX_EVENTS, Bool]
+
+init {
+    seenEvents = {}  // No events seen
+    and inTimeline = {e: false for e in 0..MAX_EVENTS}  // Nothing in timeline
+}
+
+// Server delivers a new event via /sync (not a duplicate)
+action ReceiveNewEvent(eventId: 0..MAX_EVENTS) {
+    require not (eventId in seenEvents)  // Must not have seen this event
+    seenEvents = seenEvents union {eventId}  // Mark as seen
+    and inTimeline = inTimeline | {eventId: true}  // Add to timeline
+}
+
+// Server delivers a duplicate event via /sync (network retry, bug, etc.)
+// This action fires but doesn't change state (skip)
+action ReceiveDuplicate(eventId: 0..MAX_EVENTS) {
+    require eventId in seenEvents  // Must have seen this event before
+    // No state change - event is skipped
+}
+
+// Safety: seenEvents matches timeline contents
+invariant SeenConsistent {
+    all e in 0..MAX_EVENTS:
+        (e in seenEvents) iff inTimeline[e]
+}

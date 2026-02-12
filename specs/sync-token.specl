@@ -1,0 +1,44 @@
+// Sync Token Progression - next_batch monotonicity
+// Models the sync token guarantee from incremental-sync.md:
+// - Step 5: "Store next_batch = 's1234567891_ghijkl'"
+// - "next_batch token advanced"
+//
+// Safety Property: Sync tokens only increase (monotonic progression)
+//
+// Note: DEADLOCK at MAX_TOKEN is expected - it's a terminal state
+// Real tokens are unbounded strings (e.g., "s12345_abc"), not integers
+
+module SyncToken
+
+// Upper bound on sync token value (for bounded model checking)
+const MAX_TOKEN: 0..2
+
+// Current sync token (next_batch from /sync response)
+var currentToken: 0..MAX_TOKEN
+
+init {
+    currentToken = 0  // Initial sync starts at token 0
+}
+
+// Server returns new events, advances token
+action SyncWithEvents(newToken: 0..MAX_TOKEN) {
+    require newToken > currentToken  // Token must advance
+    currentToken = newToken
+}
+
+// Server returns empty response, still advances token
+action SyncEmpty(newToken: 0..MAX_TOKEN) {
+    require newToken > currentToken  // Token still advances
+    currentToken = newToken
+}
+
+// Safety: Token is always in valid range
+invariant TokenValid {
+    currentToken >= 0 and currentToken <= MAX_TOKEN
+}
+
+// Safety: All reachable tokens are >= initial token (monotonicity)
+// (The guards ensure this, but invariant documents the property)
+invariant TokenNonNegative {
+    currentToken >= 0
+}

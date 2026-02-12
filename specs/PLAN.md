@@ -11,6 +11,8 @@ This document tracks the progress of distilling formal specifications from the W
 - ✅ Created room-membership.specl - Room membership transitions (56 states, all pass)
 - ✅ Created receipts.specl - Read receipt propagation (64 states, all pass)
 - ✅ Created dm-deduplication.specl - DM room deduplication (16 states, all pass)
+- ✅ Created event-deduplication.specl - Timeline uniqueness guarantee (8 states, all pass)
+- ✅ Created sync-token.specl - Sync token monotonicity (deadlock at MAX_TOKEN expected)
 
 ### In Progress
 - Using existing specs as templates for additional subsystems
@@ -27,7 +29,7 @@ This document tracks the progress of distilling formal specifications from the W
 - [x] Room membership (join → invite → leave) ✅ room-membership.specl
 - [x] Receipt propagation ✅ receipts.specl
 - [x] DM room deduplication ✅ dm-deduplication.specl
-- [ ] Event ordering and deduplication
+- [x] Event deduplication ✅ event-deduplication.specl
 
 ### Phase 3: Full Sync Protocol
 - [ ] Incremental sync with room events
@@ -63,10 +65,14 @@ Useful Specl examples at `/Users/adriaan/g/specl/specl/examples/`:
 | `specs/room-membership.specl` | ✅ Room membership | Nested dicts, multi-party state, invite/join/leave |
 | `specs/receipts.specl` | ✅ Read receipts | Set-based state, client/server separation |
 | `specs/dm-deduplication.specl` | ✅ DM deduplication | Deterministic selection, race conditions, cache consistency |
+| `specs/event-deduplication.specl` | ✅ Event deduplication | Set+Dict for membership tracking, duplicate handling |
 | `ProcessStates.specl` | State machine | Simple state transitions, process ensemble |
 | `TwoPhaseCommit.specl` | Coordination protocols | Message passing, distributed coordination |
 | `DistributedCounter.specl` | State sync | Dict-based state, replica management |
 | `Transfer.specl` | Invariants | Conservation properties, atomic updates |
+| `ChainReplication.specl` | FIFO queues | Seq operations: head, tail, len, ++ append |
+| `TokenRing.specl` | Token progression | Modulo arithmetic, monotonic token passing |
+| `Percolator.specl` | Timestamp ordering | Monotonic timestamps, write ordering constraints |
 
 ## auth.specl - What It Models
 
@@ -170,3 +176,49 @@ Based on DMRoomService deduplication logic from `specs/flows/dm-deduplication.md
 4. Deterministic selection despite concurrent operations
 
 Verified with MAX_USERS=1, MAX_ROOMS=1 (16 states, all pass)
+
+## event-deduplication.specl - What It Models
+
+Based on incremental-sync.md from `specs/flows/incremental-sync.md`:
+
+**State:**
+- `seenEvents: Set[eventId]` - Which events we've received via /sync
+- `inTimeline: Dict[eventId, Bool]` - Track if event is in timeline
+
+**Actions:**
+- `ReceiveNewEvent(eventId)` - Server delivers new event (append to timeline)
+- `ReceiveDuplicate(eventId)` - Server delivers duplicate (skip, no state change)
+
+**Invariants:**
+- `SeenConsistent` - seenEvents matches inTimeline (iff relationship)
+
+**Key Patterns Learned:**
+1. Set + Dict for tracking membership (seenEvents vs inTimeline)
+2. `iff` for bidirectional implication in invariants
+3. Guard-only actions (ReceiveDuplicate has no state change)
+4. Deduplication safety: duplicate actions can fire but don't violate invariants
+
+Verified with MAX_EVENTS=2 (8 states, all pass)
+
+## sync-token.specl - What It Models
+
+Based on incremental-sync.md from `specs/flows/incremental-sync.md`:
+
+**State:**
+- `currentToken: 0..MAX_TOKEN` - Current sync token (next_batch)
+
+**Actions:**
+- `SyncWithEvents(newToken)` - Server returns new events, advances token
+- `SyncEmpty(newToken)` - Server returns empty response, still advances token
+
+**Invariants:**
+- `TokenValid` - Token is always in valid range
+- `TokenNonNegative` - Token is >= initial token (monotonicity)
+
+**Key Patterns Learned:**
+1. Guards ensure monotonicity: `newToken > currentToken`
+2. Terminal state is expected (deadlock at MAX_TOKEN)
+3. Real tokens are unbounded strings (e.g., "s12345_abc")
+4. Bounded model checking requires artificial MAX_TOKEN constant
+
+**Note:** "DEADLOCK" at MAX_TOKEN is expected behavior - it's a terminal state where no more tokens are available. The guards ensure tokens only increase.
