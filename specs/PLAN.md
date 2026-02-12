@@ -7,13 +7,11 @@ This document tracks the progress of distilling formal specifications from the W
 ### Completed
 - ✅ Specl notes documented in `specs/specl.md`
 - ✅ Learned Specl patterns from examples at `/Users/adriaan/g/specl/specl/examples/`
-- ✅ Created first working spec: `specs/auth.specl`
-  - Models Matrix auth flow: unauthenticated → logged_in → logged_out
-  - Verified with MAX_USERS=2 (27 states, all invariants pass)
-  - Demonstrates: dict state, parametrized actions, guards, invariants
+- ✅ Created auth.specl - Matrix auth flow (27 states, all pass)
+- ✅ Created room-membership.specl - Room membership transitions (56 states, all pass)
 
 ### In Progress
-- Using auth.specl as template for additional subsystem specs
+- Using existing specs as templates for additional subsystems
 
 ## Next Steps
 
@@ -60,6 +58,7 @@ Useful Specl examples at `/Users/adriaan/g/specl/specl/examples/`:
 | Example | Relevance | What to Learn |
 |---------|-----------|----------------|
 | `specs/auth.specl` | ✅ Auth state machine | Simple state transitions, process ensemble, guards |
+| `specs/room-membership.specl` | ✅ Room membership | Nested dicts, multi-party state, invite/join/leave |
 | `ProcessStates.specl` | State machine | Simple state transitions, process ensemble |
 | `TwoPhaseCommit.specl` | Coordination protocols | Message passing, distributed coordination |
 | `DistributedCounter.specl` | State sync | Dict-based state, replica management |
@@ -88,3 +87,31 @@ Based on Matrix C-S API endpoints from `docs/wata-matrix-spec.md`:
 2. Dict update: `dict = dict | {key: value}`
 3. Guards with `require` must come before assignments
 4. Boolean flags instead of sentinel values for type simplicity
+
+## room-membership.specl - What It Models
+
+Based on Matrix C-S API endpoints from `docs/wata-matrix-spec.md`:
+
+**State:**
+- `membership: Dict[userId, Dict[roomId, 0..3]]` - 0=invite, 1=join, 2=leave, 3=ban
+- `inRoom: Dict[userId, Dict[roomId, Bool]]` - Tracks physical room presence
+
+**Actions:**
+- `Invite(inviter, invitee, roomId)` - Models POST /invite
+- `Join(userId, roomId)` - Models POST /join (or auto-join)
+- `Leave(userId, roomId)` - Models POST /leave
+- `Kick(kicker, kickee, roomId)` - Models kick via membership change
+- `Ban(banner, banee, roomId)` - Models ban via membership change
+
+**Invariants:**
+- `ValidMembershipState` - All values are 0, 1, 2, or 3
+- `InRoomConsistent` - inRoom matches membership (only true when joined)
+- `BanNotInRoom` - Banned users are not in room
+
+**Key Patterns Learned:**
+1. Nested dict state: `Dict[userId, Dict[roomId, state]]`
+2. Nested dict update: `dict = dict | {u: dict[u] | {r: val}}`
+3. Conditional init with if-then-else
+4. Multi-party state transitions (inviter affects invitee's state)
+
+Verified with MAX_USERS=2, MAX_ROOMS=0 (56 states, all pass)
