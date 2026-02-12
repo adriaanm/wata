@@ -9,6 +9,7 @@ This document tracks the progress of distilling formal specifications from the W
 - ✅ Learned Specl patterns from examples at `/Users/adriaan/g/specl/specl/examples/`
 - ✅ Created auth.specl - Matrix auth flow (27 states, all pass)
 - ✅ Created room-membership.specl - Room membership transitions (56 states, all pass)
+- ✅ Created receipts.specl - Read receipt propagation (64 states, all pass)
 
 ### In Progress
 - Using existing specs as templates for additional subsystems
@@ -59,6 +60,7 @@ Useful Specl examples at `/Users/adriaan/g/specl/specl/examples/`:
 |---------|-----------|----------------|
 | `specs/auth.specl` | ✅ Auth state machine | Simple state transitions, process ensemble, guards |
 | `specs/room-membership.specl` | ✅ Room membership | Nested dicts, multi-party state, invite/join/leave |
+| `specs/receipts.specl` | ✅ Read receipts | Set-based state, client/server separation |
 | `ProcessStates.specl` | State machine | Simple state transitions, process ensemble |
 | `TwoPhaseCommit.specl` | Coordination protocols | Message passing, distributed coordination |
 | `DistributedCounter.specl` | State sync | Dict-based state, replica management |
@@ -115,3 +117,27 @@ Based on Matrix C-S API endpoints from `docs/wata-matrix-spec.md`:
 4. Multi-party state transitions (inviter affects invitee's state)
 
 Verified with MAX_USERS=2, MAX_ROOMS=0 (56 states, all pass)
+
+## receipts.specl - What It Models
+
+Based on Matrix receipt API from `docs/wata-matrix-spec.md`:
+
+**State:**
+- `readBy: Dict[messageId, Set[userId]]` - Local state: who read each message
+- `receiptsSent: Dict[messageId, Set[userId]]` - Server state: receipts received
+
+**Actions:**
+- `MarkRead(userId, messageId)` - User marks message as read (sends receipt)
+- `PropagateReceipt(messageId, reader)` - Sync delivers receipt to others
+
+**Invariants:**
+- `ReadByMonotonic` - Users never un-read a message (monotonic)
+- `ReceiptsPropagate` - receiptsSent is subset of readBy
+- `ValidUserIds` - All user IDs are in valid range
+
+**Key Patterns Learned:**
+1. Set-based state for multi-user tracking
+2. len() for subset comparison in invariants
+3. Server vs client state separation
+
+Verified with MAX_USERS=1, MAX_MESSAGES=2 (64 states, all pass)
