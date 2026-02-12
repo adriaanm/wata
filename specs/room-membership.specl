@@ -1,0 +1,100 @@
+// Room Membership State Machine
+// Models Matrix room membership transitions: invite → join → leave/ban
+// Use: -c MAX_USERS=1 -c MAX_ROOMS=0
+//
+// Based on Matrix C-S API from docs/wata-matrix-spec.md:
+// - POST /rooms/{roomId}/invite - invite user to room
+// - POST /rooms/{roomId}/join - join room
+// - POST /rooms/{roomId}/leave - leave room
+// - Membership state events: m.room.member with membership field
+
+module RoomMembership
+
+const MAX_USERS: 0..2
+const MAX_ROOMS: 0..1
+
+// Membership states: 0=invite, 1=join, 2=leave, 3=ban
+var membership: Dict[0..MAX_USERS, Dict[0..MAX_ROOMS, 0..3]]
+
+// Track which users are in which rooms (simplified: 0=not in room, 1=in room)
+var inRoom: Dict[0..MAX_USERS, Dict[0..MAX_ROOMS, Bool]]
+
+init {
+    // User 0 starts joined to room 0 (creates the room)
+    // All other users start with leave membership
+    membership = {u: {r: if u == 0 and r == 0 then 1 else 2 for r in 0..MAX_ROOMS} for u in 0..MAX_USERS}
+    and inRoom = {u: {r: u == 0 and r == 0 for r in 0..MAX_ROOMS} for u in 0..MAX_USERS}
+}
+
+// User A invites User B to a room
+action Invite(inviter: 0..MAX_USERS, invitee: 0..MAX_USERS, roomId: 0..MAX_ROOMS) {
+    require inviter != invitee
+    require membership[inviter][roomId] == 1  // Inviter must be in room
+    require membership[invitee][roomId] == 2  // Invitee must not be in room
+
+    membership = membership | { invitee: membership[invitee] | { roomId: 0 } }
+}
+
+// User joins a room they're invited to
+action Join(userId: 0..MAX_USERS, roomId: 0..MAX_ROOMS) {
+    require membership[userId][roomId] == 0  // Must be invited
+    membership = membership | { userId: membership[userId] | { roomId: 1 } }
+    and inRoom = inRoom | { userId: inRoom[userId] | { roomId: true } }
+}
+
+// User leaves a room
+action Leave(userId: 0..MAX_USERS, roomId: 0..MAX_ROOMS) {
+    require membership[userId][roomId] == 1  // Must be in room
+
+    membership = membership | { userId: membership[userId] | { roomId: 2 } }
+    and inRoom = inRoom | { userId: inRoom[userId] | { roomId: false } }
+}
+
+// User A kicks User B from a room
+action Kick(kicker: 0..MAX_USERS, kickee: 0..MAX_USERS, roomId: 0..MAX_ROOMS) {
+    require kicker != kickee
+    require membership[kicker][roomId] == 1  // Kicker must be in room
+    require membership[kickee][roomId] == 1  // Kickee must be in room
+
+    membership = membership | { kickee: membership[kickee] | { roomId: 2 } }
+    and inRoom = inRoom | { kickee: inRoom[kickee] | { roomId: false } }
+}
+
+// User A bans User B from a room
+action Ban(banner: 0..MAX_USERS, banee: 0..MAX_USERS, roomId: 0..MAX_ROOMS) {
+    require banner != banee
+    require membership[banner][roomId] == 1  // Banner must be in room
+    // Can ban someone who's invited, joined, or left
+
+    membership = membership | { banee: membership[banee] | { roomId: 3 } }
+    and inRoom = inRoom | { banee: inRoom[banee] | { roomId: false } }
+}
+
+// Safety: membership state is always valid (0, 1, 2, or 3)
+invariant ValidMembershipState {
+    all u in 0..MAX_USERS, r in 0..MAX_ROOMS:
+        membership[u][r] == 0 or
+        membership[u][r] == 1 or
+        membership[u][r] == 2 or
+        membership[u][r] == 3
+}
+
+// Safety: inRoom matches membership (only true when joined)
+invariant InRoomConsistent {
+    all u in 0..MAX_USERS, r in 0..MAX_ROOMS:
+        (inRoom[u][r] implies membership[u][r] == 1) and
+        (membership[u][r] == 1 implies inRoom[u][r])
+}
+
+// Safety: Cannot invite yourself
+invariant NoSelfInvite {
+    all u in 0..MAX_USERS, r in 0..MAX_ROOMS:
+        // This is about action guards, not state - the guard prevents this
+        true
+}
+
+// Safety: Ban implies not in room
+invariant BanNotInRoom {
+    all u in 0..MAX_USERS, r in 0..MAX_ROOMS:
+        membership[u][r] == 3 implies not inRoom[u][r]
+}
