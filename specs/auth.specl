@@ -1,0 +1,69 @@
+// Matrix Authentication State Machine
+// Models the auth flow: unauthenticated → logged_in → logged_out
+// Use: -c MAX_USERS=1 (gives users 0, 1)
+//
+// Based on Matrix C-S API endpoints from docs/wata-matrix-spec.md:
+// - POST /login - authenticates and issues access token
+// - GET /account/whoami - gets info about token owner
+// - POST /logout - invalidates access token
+
+module Auth
+
+// Upper bound on user ID (0..MAX_USERS gives MAX_USERS+1 users)
+const MAX_USERS: 0..2
+
+// Auth states: 0=unauthenticated, 1=logged_in, 2=logged_out
+// Auth state for each user (representing their access token state)
+var authState: Dict[0..MAX_USERS, 0..2]
+
+// Track which user each user is authenticated as
+// For unauthenticated users, we use a special value equal to their own ID + 1
+// But since we can't do arithmetic in types, we track valid auth with a Bool instead
+var isAuthenticated: Dict[0..MAX_USERS, Bool]
+
+init {
+    authState = {u: 0 for u in 0..MAX_USERS}  // All start unauthenticated
+    and isAuthenticated = {u: false for u in 0..MAX_USERS}  // No one authenticated
+}
+
+// User logs in (POST /login)
+action Login(userId: 0..MAX_USERS) {
+    require authState[userId] == 0  // Must be unauthenticated
+    authState = authState | { userId: 1 }
+    and isAuthenticated = isAuthenticated | { userId: true }
+}
+
+// User calls whoami (GET /account/whoami)
+// This is a read operation, doesn't change state
+// In Specl, we model this as a guard-verified action that can fire
+action Whoami(userId: 0..MAX_USERS) {
+    require authState[userId] == 1  // Must be logged in
+    // No state change - whoami is a read operation
+}
+
+// User logs out (POST /logout)
+action Logout(userId: 0..MAX_USERS) {
+    require authState[userId] == 1  // Must be logged in
+    authState = authState | { userId: 2 }
+    and isAuthenticated = isAuthenticated | { userId: false }
+}
+
+// User can re-login after logout
+action ReLogin(userId: 0..MAX_USERS) {
+    require authState[userId] == 2  // Must be logged out
+    authState = authState | { userId: 1 }
+    and isAuthenticated = isAuthenticated | { userId: true }
+}
+
+// Safety: Auth state is always valid (0, 1, or 2)
+invariant ValidAuthState {
+    all u in 0..MAX_USERS:
+        authState[u] == 0 or authState[u] == 1 or authState[u] == 2
+}
+
+// Safety: isAuthenticated is consistent with authState
+invariant AuthConsistent {
+    all u in 0..MAX_USERS:
+        (authState[u] == 1 and isAuthenticated[u]) or
+        (authState[u] != 1 and not isAuthenticated[u])
+}
