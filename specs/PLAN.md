@@ -10,6 +10,7 @@ This document tracks the progress of distilling formal specifications from the W
 - ✅ Created auth.specl - Matrix auth flow (27 states, all pass)
 - ✅ Created room-membership.specl - Room membership transitions (56 states, all pass)
 - ✅ Created receipts.specl - Read receipt propagation (64 states, all pass)
+- ✅ Created dm-deduplication.specl - DM room deduplication (16 states, all pass)
 
 ### In Progress
 - Using existing specs as templates for additional subsystems
@@ -61,6 +62,7 @@ Useful Specl examples at `/Users/adriaan/g/specl/specl/examples/`:
 | `specs/auth.specl` | ✅ Auth state machine | Simple state transitions, process ensemble, guards |
 | `specs/room-membership.specl` | ✅ Room membership | Nested dicts, multi-party state, invite/join/leave |
 | `specs/receipts.specl` | ✅ Read receipts | Set-based state, client/server separation |
+| `specs/dm-deduplication.specl` | ✅ DM deduplication | Deterministic selection, race conditions, cache consistency |
 | `ProcessStates.specl` | State machine | Simple state transitions, process ensemble |
 | `TwoPhaseCommit.specl` | Coordination protocols | Message passing, distributed coordination |
 | `DistributedCounter.specl` | State sync | Dict-based state, replica management |
@@ -141,3 +143,30 @@ Based on Matrix receipt API from `docs/wata-matrix-spec.md`:
 3. Server vs client state separation
 
 Verified with MAX_USERS=1, MAX_MESSAGES=2 (64 states, all pass)
+
+## dm-deduplication.specl - What It Models
+
+Based on DMRoomService deduplication logic from `specs/flows/dm-deduplication.md`:
+
+**State:**
+- `primaryRoom: Dict[userA, Dict[userB, roomId]]` - Which room is primary for each pair
+- `roomTimestamp: Dict[roomId, timestamp]` - Creation time for selection
+- `roomMembers: Dict[roomId, Set[users]]` - Who's in each room
+
+**Actions:**
+- `CreateDMRoom(userA, userB, roomId, ts)` - Creates DM room, sets as primary
+- `GetDMRoom(requester, other)` - Reads cached primary room (no state change)
+- `ResolveDuplicates(userA, userB)` - Models selection algorithm (placeholder)
+
+**Invariants:**
+- `PrimaryRoomDefined` - Primary room is valid or MAX_ROOMS sentinel
+- `PrimaryRoomHasMembers` - Primary room contains both users
+- `TimestampsMonotonic` - Timestamps don't decrease
+
+**Key Patterns Learned:**
+1. Sentinel values (MAX_ROOMS for "no room")
+2. Double-nested dict updates
+3. Race condition modeling in state machine
+4. Deterministic selection despite concurrent operations
+
+Verified with MAX_USERS=1, MAX_ROOMS=1 (16 states, all pass)
