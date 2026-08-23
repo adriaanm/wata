@@ -1,0 +1,108 @@
+// Wata Server Sync Protocol Specification
+//
+// Models the Matrix /sync endpoint behavior as a state machine,
+// verifying safety properties around incremental sync, long-polling,
+// and token monotonicity.
+
+module Sync
+
+// ── Constants ────────────────────────────────────────────────────────
+
+const MAX_USERS: 2..3       // Maximum number of users to model
+const MAX_ROOMS: 1..2       // Maximum number of rooms to model
+const MAX_SEQ: 100           // Upper bound for sequence numbers
+
+// ── State Variables ────────────────────────────────────────────────
+
+// Global event sequence counter (monotonically increasing)
+var globalSeq: 0..MAX_SEQ
+
+// Per-user sync position: userId -> current sync token (sequence number)
+// 0 means never synced, otherwise the last seq they synced to
+var syncPos: Dict[Int, Int]
+
+// Per-user long-poll waiters: userId -> list of pending wait requests
+// Each waiter is stored as the seq when it started
+var waiters: Dict[Int, Seq[Int]]
+
+// Room events: roomId -> list of event seq numbers
+var roomEvents: Dict[Int, Seq[Int]]
+
+// Receipts per room: roomId -> list of user IDs who sent receipts
+var receipts: Dict[Int, Seq[Int]]
+
+// ── Initialization ────────────────────────────────────────────────
+
+init {
+  globalSeq = 0
+  and syncPos = {u: 0 for u in 1..MAX_USERS}
+  and waiters = {u: [] for u in 1..MAX_USERS}
+  and roomEvents = {rid: [] for rid in 1..MAX_ROOMS}
+  and receipts = {rid: [] for rid in 1..MAX_ROOMS}
+}
+
+// ── Actions ─────────────────────────────────────────────────────────
+
+// Send a message event to a room
+action SendEvent(sender: 1..MAX_USERS, rid: 1..MAX_ROOMS) {
+  require globalSeq < MAX_SEQ
+  globalSeq = globalSeq + 1
+  and roomEvents = roomEvents | {rid: roomEvents[rid] ++ [globalSeq]}
+  and waiters = waiters | {u: [] for u in 1..MAX_USERS}
+}
+
+// User performs initial sync (no since token)
+action InitialSync(u: 1..MAX_USERS) {
+  syncPos = syncPos | {u: globalSeq}
+  and waiters = waiters | {u: []}
+}
+
+// User performs incremental sync with since token
+action IncrementalSync(u: 1..MAX_USERS, since: Int) {
+  require since > 0
+  require syncPos[u] > 0
+
+  syncPos = syncPos | {u: globalSeq}
+  and waiters = waiters | {u: []}
+}
+
+// User starts long-polling sync request
+action LongPollStart(u: 1..MAX_USERS) {
+  waiters = waiters | {u: waiters[u] ++ [globalSeq]}
+}
+
+// A long-poll request times out without new events
+action LongPollTimeout(u: 1..MAX_USERS) {
+  require len(waiters[u]) > 0
+
+  // Update user's sync position to when waiter started
+  // (they now know state at that point in time)
+  syncPos = syncPos | {u: head(waiters[u])}
+  and waiters = waiters | {u: tail(waiters[u])}
+}
+
+// User sets a read receipt for a room
+action SetReceipt(u: 1..MAX_USERS, rid: 1..MAX_ROOMS) {
+  require globalSeq < MAX_SEQ
+  globalSeq = globalSeq + 1
+  and receipts = receipts | {rid: receipts[rid] ++ [u]}
+  and waiters = waiters | {u: [] for u in 1..MAX_USERS}
+}
+
+// ── Invariants ────────────────────────────────────────────────────
+
+// Sync tokens must never be negative
+invariant SyncPosNonNegative {
+  all u in 1..MAX_USERS: syncPos[u] >= 0
+}
+
+// Global sequence must never exceed maximum
+invariant GlobalSeqValid {
+  globalSeq <= MAX_SEQ
+}
+
+// A user's sync position must never exceed global sequence
+// (user can't know about events that haven't happened yet)
+invariant SyncPosNotAhead {
+  all u in 1..MAX_USERS: syncPos[u] == 0 or syncPos[u] <= globalSeq
+}

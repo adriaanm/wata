@@ -3,6 +3,11 @@ packages:
   - src/tui
   - src/web
 
+allowBuilds:
+  esbuild: false
+  keytar: false
+  unrs-resolver: false
+
 ignoredBuiltDependencies:
   - '@discordjs/opus'
   - libopus-node
