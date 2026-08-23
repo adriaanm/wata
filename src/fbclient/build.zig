@@ -118,6 +118,31 @@ pub fn build(b: *std.Build) void {
     run_integration_tests.has_side_effects = true; // network — never cache
     const integration_step = b.step("test-integration", "Run integration tests against a live homeserver");
     integration_step.dependOn(&run_integration_tests.step);
+
+    // Volume probe — standalone lifecycle test for 'Playback 0 Volume'
+    // (docs/planning/asm-stream-volume.md). Own step so it builds without
+    // touching the main app: `zig build volume-probe -Dtarget=arm-linux-musleabihf`.
+    if (use_audio) {
+        const probe_mod = b.createModule(.{
+            .root_source_file = b.path("src/volume_probe.zig"),
+            .target = target,
+            .optimize = optimize,
+        });
+        probe_mod.addOptions("build_options", options);
+        probe_mod.link_libc = true;
+        if (b.lazyDependency("tinyalsa", .{})) |tinyalsa_dep| {
+            const tinyalsa_lib = buildTinyalsa(b, tinyalsa_dep, target, optimize);
+            probe_mod.linkLibrary(tinyalsa_lib);
+            probe_mod.addIncludePath(tinyalsa_dep.path("include"));
+        }
+        const probe_exe = b.addExecutable(.{
+            .name = "volume-probe",
+            .root_module = probe_mod,
+        });
+        const probe_install = b.addInstallArtifact(probe_exe, .{});
+        const probe_step = b.step("volume-probe", "Build the Playback 0 Volume lifecycle probe");
+        probe_step.dependOn(&probe_install.step);
+    }
 }
 
 /// Build FreeType 2.13.3 as a static C library from vendored source.
