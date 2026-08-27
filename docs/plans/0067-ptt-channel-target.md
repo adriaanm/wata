@@ -1,6 +1,6 @@
 # 0067 — where a system-started transmission goes, and saying so
 
-Status: proposed
+Status: accepted (the rule, the descriptor and the config key landed 2026-08-19; the picker remainder is tracked as PTT-CHANNEL-TARGET)
 
 `[PTT-CHANNEL-TARGET]`
 
