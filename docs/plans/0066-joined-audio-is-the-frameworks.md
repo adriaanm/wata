@@ -6,6 +6,16 @@ tap-to-play in the open joined app plays through a real episode
 the launch log reports the engine built-and-waiting rather than
 `audio is unavailable`. Legs 3–5 remain (tracked as IOS-JOINED-AUDIO).
 
+> **Correction (plan 0079, 2026-08-27):** rule 1's "no `setCategory:`,
+> not even outside an episode" half was an overshoot, falsified by
+> WWDC22 session 10117 ("you should still configure your audio
+> session's category to play and record when your app launches") and
+> by hardware: with no category set, every episode activated on the
+> built-in speaker past connected AirPods. The refusals recorded below
+> were all ACTIVATIONS (setActive:, the engine's start), never the
+> category call. The standing rule is plan 0079's: configuration is
+> the app's, activation is the framework's.
+
 `[IOS-JOINED-AUDIO]`
 
 Plan 0065 tier 3 joined the family channel on the phone and proved

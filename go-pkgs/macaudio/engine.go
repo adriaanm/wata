@@ -22,6 +22,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"runtime/debug"
 	"sync"
 	"time"
 	"unsafe"
@@ -63,6 +64,28 @@ func inPool(f func()) {
 	p := poolPush()
 	defer poolPop(p)
 	f()
+}
+
+// recoverAudio is the audio path's panic boundary, deferred at the top of the
+// entry points the audio thread and the framework's callbacks run (plan 0079:
+// a rapid-episode run on hardware died with the log ending MID-LINE and no
+// crash report — a panic whose stack nobody saw). The goroutine's literal top
+// frame is compiler-emitted (sgo's fork wrapper re-panics on the pump with the
+// original stack gone), so the boundary sits on this package's exported
+// surface instead: the panic and its FULL stack are printed here, through the
+// tee, while the panicking frames are still live. With `err` non-nil the panic
+// becomes that call's error — the audio thread's tiers already surface those
+// per command; nil is for the void framework callbacks, where surviving beats
+// dying. debug.SetCrashOutput (iosshell/log.go) catches what this misses.
+func recoverAudio(surface string, err *error) {
+	r := recover()
+	if r == nil {
+		return
+	}
+	log.Printf("macaudio: PANIC in %s (recovered): %v\n%s", surface, r, debug.Stack())
+	if err != nil {
+		*err = fmt.Errorf("macaudio: %s panicked: %v", surface, r)
+	}
 }
 
 // ── the engine ──────────────────────────────────────────────────────────────
@@ -144,6 +167,7 @@ func noteSessionChanged() {
 // the mic becomes a generated tone and the speaker becomes a clock. The codec,
 // the buffer sizes and every byte of framing stay real.
 func SetupMixer() {
+	defer recoverAudio("SetupMixer", nil)
 	setupOnce.Do(func() {
 		setupDone = true
 		fakeMode = os.Getenv("WATA_MAC_AUDIO") == "fake"
@@ -350,7 +374,11 @@ func channelData(buf av.AVAudioPCMBuffer, frames, chans, stride int) [][]float32
 // ASM scale, 0..8192, mapped onto the player node's 0..1 gain; vol <= 0 leaves
 // the gain alone. The gain is set on the PLAYER node rather than the main
 // mixer's output so it scales this message only and never the capture path.
-func PlayMessage(pcm []byte, vol int) (int, error) {
+func PlayMessage(pcm []byte, vol int) (n int, err error) {
+	// The audio thread's Go boundary: a panic anywhere below (the objc glue is
+	// the likeliest source) prints its stack and comes back as this call's
+	// error rather than killing the app (plan 0079).
+	defer recoverAudio("PlayMessage", &err)
 	if rem := len(pcm) % PeriodBytes; rem != 0 {
 		// COPY rather than append: the caller's slice may have spare capacity,
 		// and appending would write the padding zeros into its backing array.
@@ -378,9 +406,31 @@ func PlayMessage(pcm []byte, vol int) (int, error) {
 		return 0, err
 	}
 	defer endSession()
-	e, err := audioEngine()
+	err = playOnAudioEngine(pcm, frames, vol)
+	if errors.Is(err, errSessionChanged) {
+		// The session was reconfigured under the schedule — on iOS a route
+		// change (AirPods arriving or leaving), or an episode boundary racing
+		// the play. The message is downloaded and decoded; the new session is
+		// exactly where it should be heard. ONE retry, then the error surfaces
+		// as before (plan 0079). Its own line, so the log says whether a
+		// session-changed failure healed on the retry or was real.
+		log.Printf("macaudio: retrying the playback once on the changed session")
+		err = playOnAudioEngine(pcm, frames, vol)
+	}
 	if err != nil {
 		return 0, err
+	}
+	return frames, nil
+}
+
+// playOnAudioEngine resolves the running engine and plays one whole buffer on
+// it — PlayMessage's one attempt, factored so the session-changed retry runs
+// the engine resolution again (the new session may need a fresh start, which
+// audioEngine does where the policy allows it).
+func playOnAudioEngine(pcm []byte, frames, vol int) error {
+	e, err := audioEngine()
+	if err != nil {
+		return err
 	}
 
 	t0 := time.Now()
@@ -426,7 +476,7 @@ func PlayMessage(pcm []byte, vol int) (int, error) {
 	})
 	if scheduleErr != nil {
 		setPlayStats("schedule-failed: " + scheduleErr.Error())
-		return 0, scheduleErr
+		return scheduleErr
 	}
 
 	dur := time.Duration(frames) * time.Second / SampleRate
@@ -434,20 +484,27 @@ func PlayMessage(pcm []byte, vol int) (int, error) {
 	case <-done:
 	case <-sess:
 		// The audio session was reconfigured under the running engine (on iOS
-		// that is PushToTalk taking it, or handing it back). The engine stops,
-		// the player node keeps a schedule nothing will consume, and the
-		// completion handler NEVER fires — so waiting out the timeout below
-		// would spend dur+5s to learn what is already known.
+		// that is PushToTalk taking it, or handing it back — or a route
+		// change). The engine stops, the player node keeps a schedule nothing
+		// will consume, and the completion handler NEVER fires — so waiting
+		// out the timeout below would spend dur+5s to learn what is already
+		// known. PlayMessage retries this failure once.
 		setPlayStats(fmt.Sprintf("frames=%d SESSION-CHANGED after %.1fs", frames, time.Since(t0).Seconds()))
-		return 0, fmt.Errorf("macaudio: the audio session changed under the playback of %d frames", frames)
+		return fmt.Errorf("macaudio: %w of %d frames", errSessionChanged, frames)
 	case <-time.After(dur + 5*time.Second):
 		setPlayStats(fmt.Sprintf("frames=%d TIMEOUT after %.1fs", frames, time.Since(t0).Seconds()))
-		return 0, fmt.Errorf("macaudio: playback of %d frames never completed", frames)
+		return fmt.Errorf("macaudio: playback of %d frames never completed", frames)
 	}
 	setPlayStats(fmt.Sprintf("primeState=%s frames=%d wall=%.0fms audio=%.0fms",
 		StateName(StateRunning), frames, time.Since(t0).Seconds()*1000, dur.Seconds()*1000))
-	return frames, nil
+	return nil
 }
+
+// errSessionChanged marks a playback the session was reconfigured under —
+// the one failure PlayMessage retries, because the buffer is fine and the new
+// session is where it should be heard. Its text keeps the wording the log has
+// always used for this failure.
+var errSessionChanged = errors.New("the audio session changed under the playback")
 
 // gainFor maps the device's ASM volume scale (0..8192) onto the 0..1 linear
 // gain an AVAudioMixing node takes.

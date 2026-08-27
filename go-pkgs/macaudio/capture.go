@@ -141,7 +141,10 @@ func (c *Capture) Close() {
 // OpenCapture starts recording from the system default input. Under the fake
 // backend it starts the tone generator instead; everything downstream — the
 // ring, the blocking read, the period size — is identical.
-func OpenCapture() (*Capture, error) {
+func OpenCapture() (cap *Capture, err error) {
+	// The record path's panic boundary — same rule as PlayMessage's (plan
+	// 0079): the stack prints through the tee and the press fails per command.
+	defer recoverAudio("OpenCapture", &err)
 	if !setupDone {
 		return nil, errors.New("macaudio: SetupMixer has not run (the audio thread calls it once at start)")
 	}
@@ -185,6 +188,9 @@ func OpenCapture() (*Capture, error) {
 		// one. It downmixes to mono, converts to S16_LE and pushes — bounded
 		// work, no allocation the GC has to chase per sample.
 		node.InstallTapOnBusBufferSizeFormatBlock(0, FramesPerPeriod, hw, func(b av.AVAudioPCMBuffer, _ av.AVAudioTime) {
+			// CoreAudio's thread: a panic here has no Go frame above it to
+			// report anything — recover, print the stack, drop the period.
+			defer recoverAudio("capture tap", nil)
 			inPool(func() {
 				n := int(b.FrameLength())
 				// Stride is 1 for the standard deinterleaved format and the

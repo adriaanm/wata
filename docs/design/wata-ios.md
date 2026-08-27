@@ -72,11 +72,16 @@ pump with the mac-only seams swapped.
   symlinked in — the same seam wata-mac uses — over an `audio.scala`
   facade bound to `go-pkgs/macaudio` (facade-check holds all three
   declarations identical). macaudio was iOS-clean by construction; the
-  one iOS-only piece is its `session_ios.go`: AVAudioSession set to
-  PlayAndRecord (DefaultToSpeaker — walkie-talkie audio belongs on the
-  speaker — plus AllowBluetooth) and activated before the engine is
-  built, WHEN the app is allowed to (see the session rules under
-  PushToTalk below: a joined app is not, and does neither); the
+  one iOS-only piece is its `session_ios.go`: the AVAudioSession
+  CONFIGURED in every state (plan 0079) — category PlayAndRecord, mode
+  VoiceChat (call semantics; a walkie-talkie is a call), option
+  AllowBluetooth (HFP, both directions on AirPods; A2DP deliberately
+  not set — one route story, revisited on playback-quality
+  complaints), plus DefaultToSpeaker only when NOT joined (the
+  phone-speaker default when no headset; joined, the framework and
+  the user's own route decide) — and ACTIVATED before the engine is
+  built only when the app may (see the session rules under
+  PushToTalk below: a joined app configures but never activates); the
   record-permission ask is fired unconditionally, so the system prompt
   lands at audio-thread start rather than mid-PTT-press — gated on the
   category, as it first was, a launch that found a channel already
@@ -123,26 +128,41 @@ pump with the mac-only seams swapped.
   The ephemeral token goes to `/_wata/v1/push/channel/join` and is
   kept in a table apart from the stable alert token, since it dies
   with the join.
-  **A JOINED APP HAS NO AUDIO SESSION OF ITS OWN** (plan 0066), and
-  that is the fact everything else here follows from. Not "not
-  during an episode" — never: iOS refuses the app's `setActive:` with
-  `'ent?'` (missing entitlement) AND refuses the engine's own start,
-  which implicitly activates, with `'ent?'` at launch and `'what'`
-  (`kAudioUnitErr_CannotDoInCurrentContext`) between episodes. Apple
-  states the rule ("the activation of your audio session MUST be
-  triggered by the PushToTalk system, NOT your app") and DTS explains
-  why a pre-join build looked fine: `setActive:` works for a
-  foreground app because a foreground app owns the audio system, and
-  fails in the background — where a walkie-talkie lives.
+  **A JOINED APP CONFIGURES ITS AUDIO SESSION BUT NEVER ACTIVATES
+  IT** (plan 0066 as amended by plan 0079), and that is the fact
+  everything else here follows from. Activation — `setActive:`, or an
+  engine start, which implicitly activates — is the framework's,
+  always: iOS refuses the app's `setActive:` with `'ent?'` (missing
+  entitlement) AND refuses the engine's own start with `'ent?'` at
+  launch and `'what'` (`kAudioUnitErr_CannotDoInCurrentContext`)
+  between episodes. Apple states that rule ("the activation of your
+  audio session MUST be triggered by the PushToTalk system, NOT your
+  app") and DTS explains why a pre-join build looked fine:
+  `setActive:` works for a foreground app because a foreground app
+  owns the audio system, and fails in the background — where a
+  walkie-talkie lives. CONFIGURATION, by contrast, stays the app's in
+  every state — WWDC22 10117: "you should still configure your audio
+  session's category to play and record when your app launches" — and
+  is what makes the framework's session follow the user's route:
+  with no category set, every episode activated on the built-in
+  speaker while AirPods were connected (device log 2026-08-27).
   So `sessionpolicy.go` decides, from two facts (joined? episode
   live?), what may be touched: unjoined the app owns everything;
-  joined-and-idle it touches NOTHING and has no running engine, which
-  is a normal state rather than a defect to report; mid-episode the
-  engine runs on the session the framework handed over and no
-  category or activation is set on top of it. The ownership flag is
-  flipped SYNCHRONOUSLY from the activate/deactivate callbacks, never
-  through the pump — a 33 ms frame is too late for a yield that must
-  be true the instant the framework says so.
+  joined-and-idle it configures category/mode/options but activates
+  nothing and has no running engine, which is a normal state rather
+  than a defect to report; mid-episode the engine runs on the session
+  the framework handed over, with the app's config re-asserted on the
+  handover (`PTTSessionActivated` calls `sessionConfigure` before the
+  engine start) and `setActive:` still never called. The ownership
+  flag is flipped SYNCHRONOUSLY from the activate/deactivate
+  callbacks, never through the pump — a 33 ms frame is too late for a
+  yield that must be true the instant the framework says so. Those
+  framework-thread entry points, and the audio path's Go entries
+  (`SetupMixer`, `PlayMessage`, `OpenCapture`, the capture tap), sit
+  behind a logging `recover()`: a panic prints its full stack through
+  the log tee and becomes a per-command error instead of a silent
+  death; `wata.log.crash` (iosshell/log.go) catches what recover
+  misses.
   **Every sound is therefore an episode**, including one the user
   asked for. A transmission's recording begins on the handover that
   follows `requestBeginTransmitting`. PLAYBACK — a tapped message, or
@@ -188,7 +208,15 @@ pump with the mac-only seams swapped.
   crossed), while a push that finds the speaker down opens a new
   episode and waits for its own fresh activation. "Is a session
   active" is a different question, and answering it played messages
-  onto a session an older episode was about to take away.
+  onto a session an older episode was about to take away. The
+  tap-play path carries the SAME gate in macaudio (plan 0079):
+  `beginPlaybackSession` snapshots the activation count before it
+  raises the speaker, and `waitForHandover` waits for an activation
+  newer than the snapshot when the episode is fresh. And a playback
+  that still dies with "the audio session changed under the playback"
+  (a route change — AirPods arriving — lands mid-play) is retried
+  ONCE by `PlayMessage` on the new session, with its own log line,
+  before the error surfaces as before.
   A message that waits out `PlayQ.PLAY_WINDOW_MS` — no handover, or
   the sync never brings its event in — is given up on and the burst
   moves to the next; that window counts only the time a message

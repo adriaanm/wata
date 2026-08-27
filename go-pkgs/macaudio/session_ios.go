@@ -8,9 +8,12 @@
 //
 // Called from startEngine before the engine is built: the session's category
 // decides what the IO unit is configured with, so it must be set first.
-// PlayAndRecord + DefaultToSpeaker (a phone held in the hand routes to the
-// receiver otherwise — walkie-talkie audio belongs on the speaker) +
-// AllowBluetooth (a headset, if paired).
+// PlayAndRecord + mode VoiceChat (call semantics — a walkie-talkie IS a call) +
+// AllowBluetooth (HFP: both directions on AirPods; A2DP deliberately not set —
+// one route story, plan 0079). Unjoined, DefaultToSpeaker on top (a phone held
+// in the hand routes to the receiver otherwise — walkie-talkie audio belongs
+// on the speaker when no headset); joined, the framework and the user's route
+// decide, which is the point.
 //
 // The record-permission ask is fired here, once, and only logged: the system
 // prompt then appears at first audio-thread start rather than mid-PTT-press.
@@ -39,9 +42,13 @@
 //     package has to know: the audio thread requests a sound and gets one.
 //
 // While the framework owns the session (an episode is live):
-//   - sessionActivate() sets NOTHING: no category, no setActive. The session
-//     the framework handed over is already configured for the episode, and
-//     both calls are exactly what must not race it.
+//   - sessionActivate() re-asserts the CATEGORY, MODE and OPTIONS and calls
+//     setActive: never (plan 0079). Configuration is the app's in every state
+//     — WWDC22 10117: "you should still configure your audio session's
+//     category to play and record when your app launches" — and it is what
+//     makes the framework's session follow the user's route: with no category
+//     set, every episode activated on the built-in speaker while AirPods were
+//     connected (device log 2026-08-27). Only activation is the framework's.
 //   - the engine is RESET — stopped and started — because it configures its IO
 //     unit from the session at start, and a session whose category, mode or
 //     sample rate changed underneath a running engine leaves that unit built
@@ -113,7 +120,7 @@ var (
 
 var (
 	selSharedInstance       = objc.RegisterName("sharedInstance")
-	selSetCategoryOptsError = objc.RegisterName("setCategory:withOptions:error:")
+	selSetCategoryModeOpts  = objc.RegisterName("setCategory:mode:options:error:")
 	selSetActiveError       = objc.RegisterName("setActive:error:")
 	selRequestRecordPerm    = objc.RegisterName("requestRecordPermission:")
 	selCategory             = objc.RegisterName("category")
@@ -127,6 +134,15 @@ var (
 const (
 	optAllowBluetooth   = 0x4
 	optDefaultToSpeaker = 0x8
+)
+
+// The category and mode constants' VALUES are their own names, and the session
+// compares by string value (it must — apps hand it constants from arbitrary
+// framework copies), so plain NSStrings stand in for the dlsym'd externs and
+// keep this file unsafe-free.
+const (
+	sessionCategory = "AVAudioSessionCategoryPlayAndRecord"
+	sessionMode     = "AVAudioSessionModeVoiceChat"
 )
 
 // How long the app waits for didDeactivateAudioSession after it has told the
@@ -169,6 +185,13 @@ var (
 	pttJoined bool
 	pttOwns   bool
 	pttEpoch  uint64
+	// pttActivations counts didActivateAudioSession callbacks — the same
+	// counter iosshell's PTTPlayReady keeps for the push path, kept here for
+	// the tap-play path: an episode this package opens must play on an
+	// activation NEWER than the open, or it plays on the previous episode's
+	// session on its way down (plan 0079). Only ever incremented, so "newer"
+	// is a plain comparison.
+	pttActivations uint64
 )
 
 // PTTChannelJoined records whether a channel is joined. Call it from
@@ -176,6 +199,8 @@ var (
 // including the RESTORATION join, which is how an app that was killed comes
 // back already joined before its audio thread has even started.
 func PTTChannelJoined(joined bool) {
+	// Framework thread — recovered for the same reason as PTTSessionActivated.
+	defer recoverAudio("PTTChannelJoined", nil)
 	pttMu.Lock()
 	was := pttJoined
 	pttJoined = joined
@@ -213,12 +238,24 @@ func policyNow() sessionPolicy {
 // the app to play. Call it from channelManager:didActivateAudioSession:
 // before anything records or plays.
 func PTTSessionActivated() {
+	// A panic here runs on the framework's own thread; recovered and printed
+	// (through the tee) it is a diagnosis, unrecovered it is the silent death
+	// of 2026-08-27 (plan 0079).
+	defer recoverAudio("PTTSessionActivated", nil)
 	pttMu.Lock()
 	pttOwns = true
 	pttEpoch++
+	pttActivations++
 	pttMu.Unlock()
 	log.Printf("macaudio: PushToTalk owns the audio session")
 	noteSessionChanged()
+	// Re-assert the app's category, mode and options on the session the
+	// framework just activated (plan 0079: configuration is always the app's),
+	// BEFORE the engine start configures its IO unit from the session.
+	if err := sessionConfigure(); err != nil {
+		log.Printf("macaudio: re-asserting the session config on the handover "+
+			"failed (playing on it anyway): %s", errDetail(err))
+	}
 	startForSession()
 	logSessionState("PushToTalk activated")
 }
@@ -231,6 +268,8 @@ func PTTSessionActivated() {
 // framework is finally out of the way. An early return there is how the app
 // ends up with no active session at all.
 func PTTSessionDeactivated() {
+	// Framework thread — recovered for the same reason as PTTSessionActivated.
+	defer recoverAudio("PTTSessionDeactivated", nil)
 	pttMu.Lock()
 	was := pttOwns
 	pttOwns = false
@@ -425,6 +464,15 @@ func beginPlaybackSession() (func(), error) {
 		return nil, errors.New("macaudio: a PushToTalk channel is joined, so playback " +
 			"needs an episode, and no channel manager registered one (iosshell)")
 	}
+	// Snapshot the activation count BEFORE the raise: a fresh episode must play
+	// on an activation newer than this, exactly PTTPlayReady's per-episode gate
+	// (iosshell/ptt.go) mirrored onto the tap-play path. Without it, "is a
+	// session active" answers yes while the PREVIOUS episode's session is still
+	// up, and the playback dies the moment that session is torn down — device
+	// log 2026-08-27: `the audio session changed under the playback` (plan 0079).
+	pttMu.Lock()
+	gen := pttActivations
+	pttMu.Unlock()
 	ep := PTTBeginEpisode("playing a message")
 	if ep == 0 {
 		return nil, errors.New("macaudio: a PushToTalk channel is joined and no episode " +
@@ -432,16 +480,19 @@ func beginPlaybackSession() (func(), error) {
 	}
 	// A negative id means an episode was already live and is somebody else's to
 	// end — a push-woken burst still draining, or a transmission. Play on it and
-	// leave the speaker alone.
+	// leave the speaker alone; its session is the current one, so the gate is
+	// just "activated" (after=0 — pttOwns implies at least one activation).
 	end := func() {}
+	after := uint64(0)
 	if ep > 0 {
+		after = gen
 		end = func() {
 			if PTTEndEpisode != nil {
 				PTTEndEpisode(ep)
 			}
 		}
 	}
-	if err := waitForHandover(playbackSessionWait); err != nil {
+	if err := waitForHandover(playbackSessionWait, after); err != nil {
 		end()
 		return nil, err
 	}
@@ -449,16 +500,17 @@ func beginPlaybackSession() (func(), error) {
 }
 
 // waitForHandover blocks until the framework has handed an activated session
-// over, or the wait runs out. It watches the session generation rather than
-// polling: PTTSessionActivated closes that channel, so the wake-up is the
-// callback itself.
-func waitForHandover(limit time.Duration) error {
+// over — one activated AFTER the `after`-th activation, so a fresh episode
+// never plays on its predecessor's dying session — or the wait runs out. It
+// watches the session generation rather than polling: PTTSessionActivated
+// closes that channel, so the wake-up is the callback itself.
+func waitForHandover(limit time.Duration, after uint64) error {
 	deadline := time.Now().Add(limit)
 	for {
 		// Taken before the check, so an activation between the two is not lost.
 		next := sessionWatch()
 		pttMu.Lock()
-		owns := pttOwns
+		owns := pttOwns && pttActivations > after
 		pttMu.Unlock()
 		if owns {
 			return nil
@@ -533,29 +585,23 @@ func sessionActivate() error {
 		return err
 	}
 	askRecordPermission()
-	if !p.setCategory {
-		// Joined: the session is the framework's, whether or not an episode is
-		// live. Anything set here is either refused outright ('ent?') or
+	// Configuration is the app's in EVERY state (plan 0079): the category,
+	// mode and options are what make the framework's session follow the
+	// user's route during an episode.
+	if err := sessionConfigure(); err != nil {
+		return err
+	}
+	if !p.setActive {
+		// Joined: activation is the framework's, whether or not an episode is
+		// live. setActive: here is either refused outright ('ent?') or
 		// corrupts the framework's own audio path in the background (Apple DTS).
-		log.Printf("macaudio: the audio session is PushToTalk's — leaving it alone")
 		return nil
 	}
 	var out error
 	inPool(func() {
-		// The category constant's VALUE is its own name, and setCategory:
-		// compares by string value (it must — apps hand it constants from
-		// arbitrary framework copies), so a plain NSString stands in for the
-		// dlsym'd extern and keeps this file unsafe-free.
-		category := objcrt.NSString("AVAudioSessionCategoryPlayAndRecord")
 		s := objc.ID(objc.GetClass("AVAudioSession")).Send(selSharedInstance)
 		if s == 0 {
 			out = fmt.Errorf("macaudio: AVAudioSession sharedInstance returned nil")
-			return
-		}
-		var catErr objcrt.ErrOut
-		if !objc.Send[bool](s, selSetCategoryOptsError, category,
-			uintptr(optAllowBluetooth|optDefaultToSpeaker), catErr.Ptr()) {
-			out = fmt.Errorf("macaudio: setCategory PlayAndRecord: %s", errDetail(catErr.Err()))
 			return
 		}
 		// Reached only when nothing else owns the session — the policy has
@@ -567,6 +613,48 @@ func sessionActivate() error {
 			return
 		}
 	})
+	return out
+}
+
+// sessionConfigure sets the app's category, mode and options — the half of the
+// session that is ALWAYS the app's (plan 0079). PlayAndRecord + VoiceChat +
+// AllowBluetooth everywhere; DefaultToSpeaker only where the app also
+// activates for itself (unjoined — the phone-speaker walkie-talkie default
+// when no headset). Joined, the framework and the user's own route decide,
+// which is what puts an episode on the AirPods instead of the built-in
+// speaker. AllowBluetoothA2DP is deliberately not set: HFP is one route story
+// for both directions, revisited only on playback-quality complaints.
+func sessionConfigure() error {
+	// Reachable straight from the framework's activate callback, which on a
+	// cold push-woken launch can run before anything else touched AVFAudio.
+	if err := loadAVFAudio(); err != nil {
+		return err
+	}
+	opts := uintptr(optAllowBluetooth)
+	if policyNow().setActive {
+		opts |= optDefaultToSpeaker
+	}
+	var out error
+	inPool(func() {
+		s := objc.ID(objc.GetClass("AVAudioSession")).Send(selSharedInstance)
+		if s == 0 {
+			out = fmt.Errorf("macaudio: AVAudioSession sharedInstance returned nil")
+			return
+		}
+		var catErr objcrt.ErrOut
+		if !objc.Send[bool](s, selSetCategoryModeOpts,
+			objcrt.NSString(sessionCategory), objcrt.NSString(sessionMode),
+			opts, catErr.Ptr()) {
+			out = fmt.Errorf("macaudio: setCategory PlayAndRecord/VoiceChat: %s",
+				errDetail(catErr.Err()))
+			return
+		}
+	})
+	if out == nil {
+		log.Printf("macaudio: session configured: category=PlayAndRecord "+
+			"mode=VoiceChat options=%#x (allowBluetooth%s)", opts,
+			map[bool]string{true: "+defaultToSpeaker", false: ""}[opts&optDefaultToSpeaker != 0])
+	}
 	return out
 }
 

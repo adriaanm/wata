@@ -5,21 +5,28 @@
 // can be pinned (the framework does not exist in a simulator, so no gate on
 // this machine ever executes the iOS side).
 //
-// THE RULE. A joined PushToTalk app does not own its audio session — at all,
-// not merely during an episode. Apple's documentation is explicit ("the
-// activation of your audio session MUST be triggered by the PushToTalk system,
-// NOT your app") and so is the hardware, which refuses both halves of what
-// this package used to do (wata-sgola plan 0066, device logs 2026-08-19):
+// THE RULE (amended by plan 0079): CONFIGURATION is the app's, ACTIVATION is
+// the framework's. A joined PushToTalk app still sets its own category, mode
+// and options — WWDC22 session 10117, verbatim: "you should still configure
+// your audio session's category to play and record when your app launches" —
+// but never calls setActive: and never starts an engine outside an episode:
+// "You should not activate or deactivate your own audio sessions", and Apple's
+// documentation is explicit that "the activation of your audio session MUST be
+// triggered by the PushToTalk system, NOT your app". The hardware said the
+// same about activation (wata-sgola plan 0066, device logs 2026-08-19):
 //
 //	AVAudioEngine start: … 1701737535   'ent?'  at launch, joined by restoration
 //	engine restart:      … 2003329396   'what'  after an episode handed back
 //
 // 'ent?' is AVAudioSessionErrorCodeMissingEntitlement and 'what' is
 // kAudioUnitErr_CannotDoInCurrentContext: the same wall, hit from before and
-// after an episode. Note WHICH call was refused — not setActive:, which this
-// package already knew was the framework's, but the ENGINE's own start. The
-// belief that AVFAudio would activate on the app's behalf where the app may
-// not is what left wata-ios with no audio outside an episode for a day.
+// after an episode. Note WHICH call was refused — not setCategory:, but the
+// ENGINE's own start (an implicit activation). The belief that AVFAudio would
+// activate on the app's behalf where the app may not is what left wata-ios
+// with no audio outside an episode for a day; the over-correction that also
+// dropped the CATEGORY is what routed every episode to the built-in speaker
+// while AirPods were connected (device log 2026-08-27, plan 0079) — a session
+// nobody configured has no category to follow the user's route with.
 //
 // Why it ever looked fine: Apple DTS, forum thread 804205 — "setActive will
 // work in the foreground (because the foreground app always has control over
@@ -30,7 +37,9 @@ package macaudio
 // sessionPolicy is what the app may do to the audio session, and what it must
 // ask the framework for instead.
 type sessionPolicy struct {
-	// may the app set its own category? (PlayAndRecord + DefaultToSpeaker)
+	// may the app set its own category, mode and options? True in EVERY state
+	// (plan 0079): configuration is always the app's, and it is what makes the
+	// framework's session follow the user's route (AirPods) during an episode.
 	setCategory bool
 	// may the app call setActive:? Never true while a channel is joined.
 	setActive bool
@@ -55,14 +64,16 @@ type sessionPolicy struct {
 func policyFor(joined, episode bool) sessionPolicy {
 	switch {
 	case episode:
-		// The framework's session is live and configured for this episode.
-		// Touch nothing; the engine runs on what we were handed.
-		return sessionPolicy{startEngine: true}
+		// The framework activated the session; the app's category, mode and
+		// options are still its own to (re-)assert — the WWDC guidance above —
+		// and the engine runs on what we were handed. setActive: stays never.
+		return sessionPolicy{setCategory: true, startEngine: true}
 	case joined:
-		// Joined and idle: hands off entirely. Nothing the app can do here
-		// succeeds, and anything it tries corrupts the framework's own audio
-		// path (DTS, above). A sound now means asking for an episode.
-		return sessionPolicy{needEpisode: true}
+		// Joined and idle: configure, never activate. setActive: and an engine
+		// start (an implicit activation) are refused here and corrupt the
+		// framework's own audio path (DTS, above). A sound now means asking
+		// for an episode.
+		return sessionPolicy{setCategory: true, needEpisode: true}
 	default:
 		// No PushToTalk in the picture: macOS, the simulator, the handset, and
 		// a phone that has left the channel. The app owns its session.
