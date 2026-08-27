@@ -304,10 +304,24 @@ the shared files can carry it onto the handset.
   the fake audio backend makes every capture open fail like a
   TCC-denied microphone.
 
+- **The injection seam** (`iosshell/harness.go`): a failure harness has
+  no touch, so `WATA_IOS_SCRIPT` names a script of `key <code> <phase>` /
+  `cmd <string>` / `sleep <ms>` lines fed on a goroutine after launch —
+  `key` through `PushKey` (the keypad buttons' own path), `cmd` through
+  the SAME queue the panel's controls push, which drives the pump's half
+  of every chrome command without synthesizing a touch. Deliberately
+  dumb (no conditionals, no output parsing — the judging happens in the
+  harness process on the printed lines); each directive echoes as
+  `harness: <line>` and the exhausted script prints `harness: done`, a
+  scenario's done marker when nothing else terminates it. Inert without
+  the env var; no product path sets it.
 - **The assertable surface is printed lines + the render probe**:
   `ready <userId>`, `screen boot|contacts|conversation` and
   `status: <words>` per change, the chrome-command lines
-  (`notify: mode …`, `ptt: target "…"`, `signout`, `mic: banner`), and
+  (`notify: mode …`, `ptt: target "…"`, `signout`, `mic: banner`),
+  `ptt: target primed "…"` when a launch loads a stored fixed target
+  (the only surface saying a relaunch primed `loadPttTarget`'s cell —
+  the descriptor itself is framework-gated), and
   `paint <screen> lit=<n>/<m>` — a main-queue trampoline renders the
   live stage offscreen after the frame that changed the screen applied
   (one serial queue, publish order) and counts non-black pixels. That
@@ -433,6 +447,27 @@ the mac print the same lines) name their cause:
   `expect` regexes are searched against the JOINED output without
   MULTILINE, and console-pty lines can carry a stray `\r` — never
   anchor them with `^`/`$`.
+
+- `just ios-ui-tests` (tools/ios-ui-tests.py) — plan 0078's
+  failure-scenario suite, mac-ui-tests' iOS counterpart: one fresh
+  wata-server per scenario on a random localhost port (which also
+  isolates the sandbox stores — secrets are keyed
+  `<kind>:<user>@<homeserver>`, and the homeserver embeds the port),
+  judged on the printed lines, the paint probe, and the sandbox stores
+  read back through `simctl get_app_container … data`. The scenarios:
+  wrong-password (`rejected` → forgotten secrets → painted setup
+  screen); mid-session-loss (`status: reconnecting…` then
+  `status: offline`, shortened via `WATA_IOS_OFFLINE_MS`; the harness
+  owns the server, so no injection needed); ptt-target (a scripted
+  `cmd ptt_target:<key>` persists to config.json, a relaunch prints
+  `ptt: target primed`, and the relaunch's script resets the key —
+  plan 0067's seam, round-tripped); signout (scripted `cmd signout` →
+  printed arc, secrets gone, setup screen, and no `rejected` line);
+  mic-fail (`WATA_MAC_MIC_FAIL=1` under the fake backend — `mic:
+  banner` exactly once across two scripted PTT record attempts, the
+  injected keys bypassing the alert the first failure presents). What
+  a chrome tap PUSHES is outside this suite (the `cmd` lines drive the
+  queue directly); one scenario by name as the argument.
 
 - `just ios-enroll-smoke` (tools/ios-enroll-smoke.py) — plan 0062's
   gate: one iroh-mode wata-server on the host, the app from a FRESH

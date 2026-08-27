@@ -44,6 +44,8 @@ import language.experimental.saferExceptions
  *                                           persisted (plan 0078)
  *    ptt: target "<key>"                  — the picker's choice persisted
  *                                           ("" = whoever talked last)
+ *    ptt: target primed "<key>"           — a launch loaded a stored fixed
+ *                                           target (silent when "" — default)
  *    signout                              — Forget this server… drained; the
  *                                           arc ends in `screen setup`
  *    mic: banner                          — first AeRecordingError per run;
@@ -95,6 +97,11 @@ object Main:
     // and the fixed PTT target ("" = follow the most recent interaction).
     val primed = FbConfig.loadNotifyMode()
     val primedTarget = FbConfig.loadPttTarget()
+    // the stored fixed target, witnessed: `loadPttTarget` primes the cell the
+    // descriptor/target path reads, and this line is the only surface that
+    // says a relaunch actually did (the descriptor itself is framework-gated,
+    // so no simulator gate can read it back). Silent in the default mode.
+    if primedTarget != "" then println("ptt: target primed \"" + primedTarget + "\"")
     // the chrome draws stored answers, not defaults: prime the toggle's view
     // (a plain store under a mutex — no UIKit before `start`).
     go.iosshell.setNotifyPlay(Notify.playsNow(primed))

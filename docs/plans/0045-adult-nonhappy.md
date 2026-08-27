@@ -1,9 +1,10 @@
 # 0045 — the non-happy paths, as an adult meets them
 
 Status: done (all five slices landed 2026-08-09/10; `just mac-ui-tests`
-is the suite. The startup-verdict/stdout inventory findings (items 8,
-19, 20) did not ride slice 3 beyond what the title now says — they
-remain follow-ups under ADULT-UX-NONHAPPY's iOS half.)
+is the suite. The iOS half — ADULT-UX-NONHAPPY — landed 2026-08-27 as
+plan 0078, with `just ios-ui-tests` as its suite; the startup-verdict/
+stdout inventory findings (items 8, 19, 20) rode 0078's status-label
+slice where one printed line sufficed, as that plan's scope notes.)
 
 ## Problem
 

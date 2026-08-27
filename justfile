@@ -495,6 +495,14 @@ ios-interptest *FLAGS:
 ios-smoke:
     tools/ios-smoke.py
 
+# the plan-0078 failure-scenario suite: wrong password, mid-session loss,
+# the scripted chrome commands (the WATA_IOS_SCRIPT injection seam), signout
+# and the mic banner — judged on the app's printed lines, the paint probe and
+# the sandbox stores read back. One scenario by name as the argument. Needs
+# Xcode + a simulator runtime; not in ci (mac-ui-tests' posture).
+ios-ui-tests *FLAGS:
+    tools/ios-ui-tests.py {{FLAGS}}
+
 # the plan-0062 gate: the whole phone-enrol flow in the simulator — fresh
 # install, wata://configure from the admin page's card, plain-TCP announce,
 # approve, passwordless device-login over iroh, contacts painted, and an

@@ -1,6 +1,9 @@
 # 0078 — the adult surfaces on iOS
 
-Status: accepted
+Status: done — all five surfaces landed as chrome, and the verification
+half is `just ios-ui-tests` (tools/ios-ui-tests.py: wrong-password,
+mid-session-loss, ptt-target, signout, mic-fail — 5/5 green 2026-08-27,
+riding the `WATA_IOS_SCRIPT` injection seam in iosshell/harness.go).
 
 `[ADULT-UX-NONHAPPY]` — the iOS half of the work plan 0045 finished on
 the mac. Same principle, restated for this platform: **the shared grid

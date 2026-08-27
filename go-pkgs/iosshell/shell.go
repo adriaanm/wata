@@ -191,6 +191,9 @@ func didFinishLaunching() {
 		purego.SyscallN(ready)
 		iosui.PoolPop(pool)
 	}
+	// the injection seam (harness.go): after `ready`, so the pump exists
+	// before the first scripted directive lands. Inert without WATA_IOS_SCRIPT.
+	startHarness()
 }
 
 // ContainerBounds is the root container's bounds (points, zero origin) —

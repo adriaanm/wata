@@ -1,8 +1,12 @@
 # 0067 — where a system-started transmission goes, and saying so
 
-Status: accepted (the rule, the descriptor and the config key landed 2026-08-19; the picker remainder is tracked as PTT-CHANNEL-TARGET)
-
-`[PTT-CHANNEL-TARGET]`
+Status: done — the rule, the descriptor and the config key landed
+2026-08-19; the picker landed 2026-08-27 as a row in wata-ios's settings
+panel (plan 0078), writing the `ptt_target` config-key seam described
+here (`FbConfig.savePttTarget`), and the write/prime round trip is gated
+by `just ios-ui-tests`' ptt-target scenario. The pill's rename on a real
+system UI stays a device-only observation (the descriptor is inert in
+the simulator).
 
 Pressing the talk button on the Dynamic Island or the lock screen
 records and sends without any wata screen in front of the user. Today
