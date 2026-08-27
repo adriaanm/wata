@@ -1,6 +1,10 @@
 # 0066 — while a PTT channel is joined, every sound is an episode
 
-Status: proposed
+Status: accepted — device legs 1+2 verified on hardware 2026-08-27:
+tap-to-play in the open joined app plays through a real episode
+(speaker raise, session handover, play, release in the device log) and
+the launch log reports the engine built-and-waiting rather than
+`audio is unavailable`. Legs 3–5 remain (tracked as IOS-JOINED-AUDIO).
 
 `[IOS-JOINED-AUDIO]`
 
