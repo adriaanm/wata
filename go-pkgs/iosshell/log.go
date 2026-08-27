@@ -18,6 +18,7 @@ package iosshell
 
 import (
 	"os"
+	"runtime/debug"
 	"sync"
 	"syscall"
 )
@@ -46,6 +47,18 @@ func TeeLog(path string) string {
 	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
 	if err != nil {
 		return err.Error()
+	}
+	// A runtime crash's output is exactly what the tee loses: the panic
+	// prints to fd 2 (a pipe once teed), and the process exits before the
+	// copier goroutine drains it. SetCrashOutput bypasses the pipe — the
+	// runtime writes the crash report to this file directly, so a
+	// panicked run leaves `<path>.crash` where the teed log ends mid-line.
+	// Same rotation depth as the log itself.
+	os.Rename(path+".crash.1", path+".crash.2")
+	os.Rename(path+".crash", path+".crash.1")
+	if cf, cErr := os.OpenFile(path+".crash", os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600); cErr == nil {
+		debug.SetCrashOutput(cf, debug.CrashOptions{})
+		cf.Close() // SetCrashOutput dup'd it
 	}
 	if err := teeFd(1, f); err != nil {
 		f.Close()
