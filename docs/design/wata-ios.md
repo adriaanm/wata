@@ -47,7 +47,12 @@ pump with the mac-only seams swapped.
   `iosshell.start()` → `iosshell.runApp(ready)`, and everything after
   (stage creation, adoptRoot, the keypad, forking the pump) runs inside
   `ready`, a `go.callback` trampoline invoked on the main thread once
-  the window is key and visible. `ready` also paints the boot screen
+  the window is key and visible. The controller's view is not what the
+  app lays out in: the shell adds a container subview capped to the
+  window's safe-area insets (`didFinishLaunching`), and `AdoptRoot`,
+  the keypad and everything sized from `ContainerBounds` live inside
+  it — so no row renders under the status bar/notch or the home
+  indicator. `ready` also paints the boot screen
   inline before the session goroutine starts, so the connect wait runs
   behind a painted "starting up..." frame, not a blank window. There is
   no headless mode; the harness always runs the real simulator.
