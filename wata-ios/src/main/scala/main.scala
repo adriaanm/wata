@@ -8,7 +8,10 @@ import language.experimental.saferExceptions
  *    WATA_IOS_HS / WATA_IOS_USER / WATA_IOS_PASS (simctl launch passes them
  *    as SIMCTL_CHILD_*): login is from the environment, with the stores
  *    remembering across launches (config.scala). There is no login sheet
- *    yet — that surface is ADULT-UX-NONHAPPY's iOS half.
+ *    and none is wanted (plan 0078): credentials are env vars (the harness
+ *    path) or the enrolment arc (plan 0062, the product path), and a
+ *    REJECTED session forgets its secrets and returns to the setup screen
+ *    with a reason — re-pairing is the recovery, not retyping.
  *
  *  THE SHELL'S INVERSION (go-pkgs/iosshell): UIKit builds the UI inside its
  *  own launch callback and UIApplicationMain never returns, so main goes
@@ -34,6 +37,9 @@ import language.experimental.saferExceptions
  *                                           (the proof UIKit really painted)
  *    notify: play|noted "…" "…" badge=<n> — the arrival decision (noted =
  *                                           no banner surface on iOS yet)
+ *    status: reconnecting…|offline|clear  — the chrome status label changed
+ *                                           (plan 0078; `clear` = healthy,
+ *                                           the label itself goes empty)
  *    push: …                              — APNs (plan 0065 tier 2): the
  *                                           device token, the registration's
  *                                           outcome, and every notification
@@ -174,6 +180,9 @@ object Pump:
     go.iosui.poolPop(pool)
     go.iosshell.adoptRoot(root)
     go.iosshell.addKeypad()
+    // the chrome strip (plan 0078): the status label between the stage and
+    // the keypad — the shell's own surface, no word of it on the shared grid.
+    go.iosshell.addChrome()
     // APNs (plan 0065 tier 2): permission, the notification-centre delegate
     // and registerForRemoteNotifications. Here rather than in the shell's
     // launch callback so `interptest` never raises a permission prompt.
@@ -237,23 +246,35 @@ object Pump:
       restartC.set(false)
       looping = sessionOnce()
 
-  /** one session arc; true = run another (a configure link landed). Three
+  /** one session arc; true = run another (a configure link landed, or the
+   *  server rejected this device and the setup screen took over). Three
    *  ways in: password/stored credentials (the harness path), an iroh
    *  config (device-login — the enrolled phone, plan 0062), or neither —
    *  the fresh install, which waits in `setupWait` for the admin page's
-   *  configure link. */
+   *  configure link.
+   *
+   *  The REJECTED ending (plan 0078): forget the refused identity's secrets
+   *  — the same `forgetAndReload` the mac's rejected arc runs — and return
+   *  to `setupWait` with a reason, because on iOS the setup screen IS the
+   *  sheet: it is where an identity is (re)acquired. Unreachable is NOT this
+   *  arc — with stored credentials it keeps pumping on the boot screen (plan
+   *  0022's never-terminate), since nobody is standing at a sheet. */
   def sessionOnce(): Boolean = cfgC.get() match
     case c: Some[ClientConfig] =>
       val cfg = c.value
       if !Main.hasCredentials(cfg) && !Enrol.configured() then setupWait()
       else
         val h = startAudioClient(cfg)
-        pump(h)
+        val rejected = pump(h)
         h.stop()
         val joined = ClientHandle.join(h, 5000L)
         if restartC.get() then
           println("session restarting (configured)")
           true
+        else if rejected then
+          cfgC.set(Some(FbConfig.forgetAndReload(cfg)))
+          setupReasonC.set("rejected")
+          setupWait()
         else
           println("session ended")
           false
@@ -267,8 +288,16 @@ object Pump:
    *  way out is being configured. */
   def setupWait(): Boolean =
     noteScreen("setup")
+    // a dead session's last status words would linger over the setup screen
+    // (no frames run here to clear them) — same reason the mac resets its
+    // title when the sheet comes back. Silent: nothing changed to report.
+    resetStatus()
     Enrol.openSetupOnce()
-    var old = bootTree()
+    // root-set the first setup frame: this wait is entered from the rejected
+    // arc too, where the stage shows whatever the pump last submitted — a
+    // patch from an assumed boot tree would diff against the wrong ground.
+    var old = setupTree()
+    IosStage.submitTree(old)
     var going = true
     while going do
       val u = go.iosshell.takeURL()
@@ -284,17 +313,30 @@ object Pump:
         patchTo(old, v)
         old = v
         IosCaps.clock().sleepMs(200L)
+    setupReasonC.set("")
     true
+
+  /** why the setup screen is back, "" for the plain fresh-install arc — the
+   *  ending's name (the mac loop's shape), spelled into words by the tree.
+   *  A module cell because the session loop sets it and the wait's frame
+   *  loop reads it. */
+  private val setupReasonC: sgo.Atomic[String] = sgo.atomic("")
 
   def setupTree(): View =
     val l1 = "set up wata"
     val l2 = "tap Add this phone on the"
     val l3 = "family admin page (Safari)"
-    VGroup(
-      Keyed("title", VText(0, 0, "WATA", Color.cyan)) ::
-        Keyed("head", VText(FbPaint.centerCol(l1), 4, l1, Color.white)) ::
-        Keyed("sub1", VText(FbPaint.centerCol(l2), 6, l2, Color.midGray)) ::
-        Keyed("sub2", VText(FbPaint.centerCol(l3), 7, l3, Color.midGray)) :: Nil)
+    var tail = Keyed("head", VText(FbPaint.centerCol(l1), 4, l1, Color.white)) ::
+      Keyed("sub1", VText(FbPaint.centerCol(l2), 6, l2, Color.midGray)) ::
+      Keyed("sub2", VText(FbPaint.centerCol(l3), 7, l3, Color.midGray)) :: Nil
+    // the reason line (plan 0078), red, above the instructions. setupTree is
+    // iOS-local — NOT the shared grid — so adult words are allowed here.
+    if setupReasonC.get() == "rejected" then
+      val r1 = "the server refused this"
+      val r2 = "device — pair it again"
+      tail = Keyed("why1", VText(FbPaint.centerCol(r1), 2, r1, Color.red)) ::
+        Keyed("why2", VText(FbPaint.centerCol(r2), 3, r2, Color.red)) :: tail
+    VGroup(Keyed("title", VText(0, 0, "WATA", Color.cyan)) :: tail)
 
   /** one non-blocking look at the URL queue, from the pump loop: a configure
    *  link mid-session (re-pairing to a new server) restarts the session. */
@@ -320,9 +362,12 @@ object Pump:
           case None => h.client.clock.sleepMs(20L)
     live
 
-  def pump(h: Handle): Unit =
+  /** run one session's frames; true = the server rejected the session (the
+   *  caller forgets the secrets and returns to setup — plan 0078). */
+  def pump(h: Handle): Boolean =
     val clock = IosCaps.clock()
     NetStatus.reset()
+    resetStatus()
     PushReg.newSession()
     PttChan.newSession()
     val live = waitLiveOrRejected(h, connectMs())
@@ -336,10 +381,9 @@ object Pump:
       // the session can go live AFTER the connect window — an enrol approve
       // landing mid-pump does exactly that — so the ready line also arms here.
       var readyLate = live
-      // A rejected session ends the pump; there is no sheet to bounce to
-      // yet, so the printed line is the surface (ADULT-UX-NONHAPPY's iOS
-      // half owns the ask-again arc). The two-step quit edge only ever
-      // re-arms: an iOS app does not terminate itself.
+      // A rejected session ends the pump and the session loop takes the
+      // ask-again arc (forget + setupWait — see sessionOnce). The two-step
+      // quit edge only ever re-arms: an iOS app does not terminate itself.
       while !st.quit && !isRejected(h.connection()) && !restartC.get() do
         pollUrl()
         val took = h.waitEvent(FRAME_MS)
@@ -349,11 +393,67 @@ object Pump:
           println("ready " + Runtime.lastAuth.userId)
       audioCmds.send(AcQuit())
     }
-    if isRejected(h.connection()) then println("rejected")
+    val rejected = isRejected(h.connection())
+    if rejected then println("rejected")
+    rejected
 
   def isRejected(c: ConnectionState): Boolean = c match
     case _: ConnAuthRejected => true
     case _                   => false
+
+  // ---- the chrome status label (plan 0078) ----------------------------------
+
+  /** continuous non-live time after which "reconnecting…" becomes a
+   *  euphemism: the sync loop's own backoff ceiling — past it, retries are a
+   *  minute apart and the honest word is offline (the mac title's
+   *  TITLE_OFFLINE_MS, verbatim). `WATA_IOS_OFFLINE_MS` overrides, read per
+   *  frame — a failure harness cannot sit out a real minute per scenario. */
+  val STATUS_OFFLINE_MS: Long = 60000L
+
+  def statusOfflineMs(): Long =
+    IosStr.num(go.sys.getenv("WATA_IOS_OFFLINE_MS"), STATUS_OFFLINE_MS.toInt).toLong
+
+  /** when the health went non-live (0 = live now, or still pre-everLive). */
+  private val statusBadSinceC: sgo.Atomic[Long] = sgo.atomic(0L)
+  /** the words last pushed, for the one printed line per change. */
+  private val statusC: sgo.Atomic[String] = sgo.atomic("")
+
+  /** the label's words — derived from the SAME `NetState` the header's dots
+   *  draw (one source; the label is a louder rendering, never a second
+   *  opinion). Pre-everLive it stays empty: the boot screen owns that
+   *  presentation (plan 0035's calm-outranks-failure). Empty when healthy —
+   *  a chrome strip that says "connected" all day is noise. */
+  def statusWords(net: NetState, everLive: Boolean, nowMs: Long): String =
+    var out = ""
+    if everLive && !isLiveHealth(net.health) then
+      if statusBadSinceC.get() == 0L then statusBadSinceC.set(nowMs)
+      if nowMs - statusBadSinceC.get() >= statusOfflineMs() then out = "offline"
+      else out = "reconnecting…"
+    else statusBadSinceC.set(0L)
+    out
+
+  def isLiveHealth(nh: NetHealth): Boolean = nh match
+    case _: NetLive => true
+    case _          => false
+
+  /** push the words once a frame (the shell dedupes) and print
+   *  `status: <words>` per change — the assertion seam; there is no REPL to
+   *  read the label back. An emptied label prints `status: clear`: a bare
+   *  `status: ` line would be unreadable in a log. */
+  def statusStep(net: NetState, everLive: Boolean, nowMs: Long): Unit =
+    val words = statusWords(net, everLive, nowMs)
+    go.iosshell.setStatus(words)
+    if statusC.getAndSet(words) != words then println("status: " + spellStatus(words))
+
+  def spellStatus(words: String): String =
+    if words == "" then "clear" else words
+
+  /** session boundary: clear the label and the trouble clock without a
+   *  printed line — nothing changed, a session just isn't running. */
+  def resetStatus(): Unit =
+    statusBadSinceC.set(0L)
+    statusC.set("")
+    go.iosshell.setStatus("")
 
   // ---- one frame ------------------------------------------------------------
 
@@ -369,6 +469,7 @@ object Pump:
     val net = NetStatus.poll(conn)
     NetStatus.logTransition(net, conn, NetStatus.clockOk())
     NetStatus.logSnapshot(snap, conn)
+    statusStep(net, NetStatus.everLive(), nowMs)
     persistSession(h.client)
     if NetStatus.takePipeArrival() then Runtime.retryNow(h.client)
     val ctx = FrameCtx(snap, conn, net, h.client, h.client.audioCmds, evts,

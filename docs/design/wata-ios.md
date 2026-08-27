@@ -203,9 +203,8 @@ pump with the mac-only seams swapped.
 - **Dropped mac chrome**: window title, Dock badge, banners, the login
   sheet, the Devices window, headless mode, the leak-bisect arms. The
   arrival decision still prints (`notify: play|noted …` — `noted`
-  because there is no banner surface yet); a rejected session ends the
-  pump with a printed `rejected` (the ask-again arc is
-  `ADULT-UX-NONHAPPY`'s iOS half).
+  because there is no banner surface yet). What replaces the title and
+  the sheet's rejected arc is iOS's own chrome — the section below.
 - **The iroh transport + enrolment are real** (plan 0062): `Enrol`
   (enrol.scala) is wata-fb's enrolment with the QR replaced by the app
   itself bouncing to Safari. The fresh-install arc: `setupWait` paints
@@ -224,8 +223,51 @@ pump with the mac-only seams swapped.
   a passwordless account; login is the iroh connection proving its
   identity (wataclient's device-login). A configure link arriving
   mid-session (`pollUrl`) restarts the session onto the new server.
+## The chrome (plan 0078)
+
+The adult surfaces are chrome: the shared grid stays the kid's, and
+every word an adult needs lives in iosshell's own views around the
+stage (or on iOS-local screens like `setupTree`), where no re-copy of
+the shared files can carry it onto the handset.
+
+- **The status label** (`iosshell/chrome.go`) is the window title's
+  analog: a UILabel in the shell's own strip between the stage area and
+  the keypad, always visible, words not pixels. The pump derives the
+  words per frame (`Pump.statusStep`) from the SAME `NetState` the
+  header's dots draw — the label is a louder rendering of the NET
+  indicator, never a second opinion — with the mac title's derivation
+  verbatim: empty pre-`everLive` (the boot screen owns that
+  presentation) and while healthy, "reconnecting…" on trouble,
+  "offline" once the trouble has lasted the sync backoff's 60s ceiling
+  (`STATUS_OFFLINE_MS`; `WATA_IOS_OFFLINE_MS` overrides, read per
+  frame, so a failure harness need not sit out a real minute). It is
+  pushed every frame through `iosshell.SetStatus`, which dedupes (an
+  unchanged value costs no UIKit hop) and hops to the main queue
+  itself, and printed as `status: <words>` per change — the assertion
+  seam, since there is no REPL to read the label back; an emptied
+  label prints `status: clear`. Session boundaries reset the label
+  silently (`resetStatus`) — a dead session's last words must not
+  linger over the setup screen, the mac's title-reset rule. The
+  strip's right end reserves room for the settings gear (plan 0078
+  surface 3, not built yet).
+- **A rejected session returns to the setup screen, with a reason.**
+  The mac's "rejected → forget the secrets → back to the sheet"
+  becomes "rejected → `FbConfig.forgetAndReload` → `setupWait`"
+  (`Pump.sessionOnce`), because on iOS the setup/enrol screen IS the
+  sheet: it is where an identity is (re)acquired. `setupTree` draws
+  the reason red above the instructions ("the server refused this
+  device — pair it again") — allowed there because `setupTree` is
+  iOS-local, not shared grid; the reason clears when setup completes.
+  The printed arc is `rejected` then `screen setup`. Entering
+  `setupWait` root-sets its first frame (`IosStage.submitTree`) rather
+  than patching, since the rejected arc arrives with an arbitrary last
+  tree on the stage. Unreachable is NOT this arc: with stored
+  credentials it keeps pumping on the boot screen (plan 0022's
+  never-terminate) — nobody is standing at a sheet.
+
 - **The assertable surface is printed lines + the render probe**:
-  `ready <userId>`, `screen boot|contacts|conversation` per change, and
+  `ready <userId>`, `screen boot|contacts|conversation` and
+  `status: <words>` per change, and
   `paint <screen> lit=<n>/<m>` — a main-queue trampoline renders the
   live stage offscreen after the frame that changed the screen applied
   (one serial queue, publish order) and counts non-black pixels. That
@@ -374,7 +416,15 @@ the mac print the same lines) name their cause:
   seconds later, so every delivery is followed by a bare
   `simctl launch`, which foregrounds an already-running app without
   restarting it; (3) `login failed` is a mid-arc line here (the
-  pre-approve session's honest verdict), not a terminal marker.
+  pre-approve session's honest verdict), not a terminal marker;
+  (4) any OTHER installed app that also registers `wata:` (a
+  hand-bundled `WataIosHello` from a device run) steals the scheme —
+  LaunchServices routes the configure link to it and parks an
+  un-tappable "Open in …?" consent alert for a bundle the pre-seed
+  never named, and the gate stalls at `paint setup` until the 240s
+  watchdog. The harness's saved screenshot shows the alert; the fix
+  is `simctl … uninstall` of the imposter plus a device shutdown so
+  lsd re-reads.
 
 None of the gates are in ci (Xcode-gated), the same posture as
 nativeui-tests/mac-smoke.

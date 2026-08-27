@@ -83,6 +83,17 @@ object iosshell:
   /** inject a key edge into the same queue the buttons feed. */
   @go.name("PushKey") def pushKey(code: scala.Int, phase: scala.Int): Unit = ???
 
+  // ---- the chrome strip (plan 0078, chrome.go) ------------------------------
+  /** lay the chrome strip — the connection status label between the stage
+   *  area and the keypad, with room reserved for the settings gear (main
+   *  thread, inside `ready`, after `addKeypad`). */
+  @go.name("AddChrome") def addChrome(): Unit = ???
+  /** show the connection words in the strip ("" clears). Dedupes (an
+   *  unchanged value costs no UIKit hop, so the pump pushes once a frame)
+   *  and hops to the main queue itself — any thread. The label is a louder
+   *  rendering of the header's NET indicator, never a second opinion. */
+  @go.name("SetStatus") def setStatus(words: String): Unit = ???
+
   // ---- the wata:// scheme (plan 0062) ---------------------------------------
   /** the oldest URL handed to the app (Info.plist registers `wata:`), or ""
    *  — never blocks; the pump polls once per frame, the setup wait faster. */
