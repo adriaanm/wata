@@ -40,6 +40,14 @@ import language.experimental.saferExceptions
  *    status: reconnecting…|offline|clear  — the chrome status label changed
  *                                           (plan 0078; `clear` = healthy,
  *                                           the label itself goes empty)
+ *    notify: mode play|quiet              — the settings toggle's choice
+ *                                           persisted (plan 0078)
+ *    ptt: target "<key>"                  — the picker's choice persisted
+ *                                           ("" = whoever talked last)
+ *    signout                              — Forget this server… drained; the
+ *                                           arc ends in `screen setup`
+ *    mic: banner                          — first AeRecordingError per run;
+ *                                           the alert points at Settings.app
  *    push: …                              — APNs (plan 0065 tier 2): the
  *                                           device token, the registration's
  *                                           outcome, and every notification
@@ -87,6 +95,9 @@ object Main:
     // and the fixed PTT target ("" = follow the most recent interaction).
     val primed = FbConfig.loadNotifyMode()
     val primedTarget = FbConfig.loadPttTarget()
+    // the chrome draws stored answers, not defaults: prime the toggle's view
+    // (a plain store under a mutex — no UIKit before `start`).
+    go.iosshell.setNotifyPlay(Notify.playsNow(primed))
     // the password that got us in is worth keeping only if it is the one
     // just supplied; a stored one is already where it belongs.
     if passIn != "" then FbConfig.savePassword(cfg.homeserver, cfg.username, passIn)
@@ -264,16 +275,24 @@ object Pump:
       val cfg = c.value
       if !Main.hasCredentials(cfg) && !Enrol.configured() then setupWait()
       else
+        // the panel shows the account, it does not edit it (the mac's rule);
+        // cleared when the session ends so a dead identity is not displayed.
+        go.iosshell.setAccount(cfg.homeserver, cfg.username)
         val h = startAudioClient(cfg)
         val rejected = pump(h)
         h.stop()
         val joined = ClientHandle.join(h, 5000L)
+        go.iosshell.setAccount("", "")
         if restartC.get() then
           println("session restarting (configured)")
           true
-        else if rejected then
+        else if rejected || signedOutC.get() then
+          // rejected and signed-out end the same way — forget the secrets
+          // and re-pair — and differ only in who decided, which is exactly
+          // what the reason line carries: signout enters reason-less.
           cfgC.set(Some(FbConfig.forgetAndReload(cfg)))
-          setupReasonC.set("rejected")
+          if rejected then setupReasonC.set("rejected")
+          signedOutC.set(false)
           setupWait()
         else
           println("session ended")
@@ -368,6 +387,7 @@ object Pump:
     val clock = IosCaps.clock()
     NetStatus.reset()
     resetStatus()
+    signedOutC.set(false)
     PushReg.newSession()
     PttChan.newSession()
     val live = waitLiveOrRejected(h, connectMs())
@@ -384,7 +404,8 @@ object Pump:
       // A rejected session ends the pump and the session loop takes the
       // ask-again arc (forget + setupWait — see sessionOnce). The two-step
       // quit edge only ever re-arms: an iOS app does not terminate itself.
-      while !st.quit && !isRejected(h.connection()) && !restartC.get() do
+      while !st.quit && !isRejected(h.connection()) && !restartC.get() &&
+        !signedOutC.get() do
         pollUrl()
         val took = h.waitEvent(FRAME_MS)
         st = frame(h, clock, evts, st)
@@ -455,6 +476,99 @@ object Pump:
     statusC.set("")
     go.iosshell.setStatus("")
 
+  // ---- the settings panel (plan 0078) ---------------------------------------
+
+  /** the user asked to forget this server — drained from the panel. It ends
+   *  the pump, and the session loop runs the SAME forget the rejected arc
+   *  runs, entering setup reason-less (nothing failed — the user decided). */
+  private val signedOutC: sgo.Atomic[Boolean] = sgo.atomic(false)
+  /** the picker rows last fed to the chrome, to skip the facade call when
+   *  nothing changed. */
+  private val choicesC: sgo.Atomic[String] = sgo.atomic("")
+
+  /** once a frame: keep the picker's rows current and drain one panel
+   *  command — the mac's pollChrome pace, minus the Devices split. */
+  def chromeStep(ctx: FrameCtx): Unit =
+    feedChoices(ctx.snap)
+    drainChrome()
+
+  /** the picker's rows from the snapshot: each conversation's name, keyed by
+   *  its roomId — or the contact id for a DM room that does not exist yet
+   *  (`PttChan.roomOf` resolves both when the press comes). Tab-joined for
+   *  the facade crossing; deduped, so an unchanged list costs no call. */
+  def feedChoices(snap: StateSnapshot): Unit =
+    var names = ""
+    var keys = ""
+    var cs = snap.conversations
+    var going = true
+    while going do
+      cs match
+        case h :: t =>
+          val k = choiceKey(h)
+          if k != "" then
+            if names != "" then
+              names = names + "\t"
+              keys = keys + "\t"
+            names = names + WataLogic.convName(snap, h)
+            keys = keys + k
+          cs = t
+        case Nil => going = false
+    val sel = FbConfig.pttTarget()
+    val packed = names + "\n" + keys + "\n" + sel
+    if choicesC.getAndSet(packed) != packed then
+      go.iosshell.setPttChoices(names, keys, sel)
+
+  /** a conversation's picker key: the room, or the contact for a DM that has
+   *  no room yet. "" (skipped) only for a row that has neither. */
+  def choiceKey(c: Conversation): String =
+    if c.roomId != "" then c.roomId
+    else if c.hasContact then c.contact.user.id
+    else ""
+
+  /** ONE command a frame (the mac's pace): the panel's controls only
+   *  REPORTED; the deciding and persisting happen here, on the pump's own
+   *  thread, where the stores are. Each drained command prints its
+   *  assertable line. */
+  def drainChrome(): Unit =
+    val cmd = go.iosshell.nextCommand()
+    if cmd == "signout" then
+      println("signout")
+      signedOutC.set(true)
+    else if cmd == "notify:play" then setMode(NotifyPlayNow())
+    else if cmd == "notify:quiet" then setMode(NotifyQuiet())
+    else if cmd.startsWith("ptt_target:") then
+      val key = cmd.substring(11, cmd.length)
+      FbConfig.savePttTarget(key)
+      // PttChan.descriptorStep renames the system pill on its own next frame.
+      println("ptt: target \"" + key + "\"")
+
+  /** the toggle moved: persist it, hand the chrome the stored answer back,
+   *  and say so once. The chrome already drew the new state; this side owns
+   *  what it MEANS. */
+  def setMode(m: NotifyMode): Unit =
+    FbConfig.saveNotifyMode(m)
+    go.iosshell.setNotifyPlay(Notify.playsNow(m))
+    println("notify: mode " + Notify.spellMode(m))
+
+  // ---- the mic alert (plan 0078) --------------------------------------------
+
+  /** On iOS the likely cause of a recording failure is a denied Microphone
+   *  permission, and the switch is a toggle in Settings.app the user has to
+   *  be pointed at — so the first failure per run also presents the alert
+   *  that points there (Open Settings / OK). Once per run: the shared MIC
+   *  FAILED flash repeats with every attempt, and a nagging alert would
+   *  teach dismissal. The printed line is the assertable part (the mac's
+   *  `mic: banner`, verbatim). */
+  private val micToldC: sgo.Atomic[Boolean] = sgo.atomic(false)
+
+  def noteMicError(e: AudioEvt): Unit = e match
+    case _: AeRecordingError =>
+      if !micToldC.get() then
+        micToldC.set(true)
+        println("mic: banner")
+        go.iosshell.showMicAlert()
+    case _ => ()
+
   // ---- one frame ------------------------------------------------------------
 
   /** one frame: UI events -> flash/outbox, keys -> input, audio events, tick,
@@ -474,6 +588,7 @@ object Pump:
     if NetStatus.takePipeArrival() then Runtime.retryNow(h.client)
     val ctx = FrameCtx(snap, conn, net, h.client, h.client.audioCmds, evts,
       st.unsent, st.undelivered, st.quitArm > 0.0)
+    chromeStep(ctx)
     st = applyKeys(st, ctx)
     st = drainAudio(st, ctx)
     st = pushStep(h, st, ctx, nowMs)
@@ -630,6 +745,7 @@ object Pump:
     if isEchoEvt(e) then st
     else
       if isPlayFail(e) then PttChan.notePlayFailed()
+      noteMicError(e)
       withWata(st, WataLogic.onAudioEvent(st.wata, e, ctx))
 
   def isPlayFail(e: AudioEvt): Boolean = e match

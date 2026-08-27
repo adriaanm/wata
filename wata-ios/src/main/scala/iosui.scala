@@ -93,6 +93,24 @@ object iosshell:
    *  and hops to the main queue itself — any thread. The label is a louder
    *  rendering of the header's NET indicator, never a second opinion. */
   @go.name("SetStatus") def setStatus(words: String): Unit = ???
+  /** one pending settings-panel command, or "" — never blocks; the pump
+   *  polls once a frame (a control reports, it does not act: the pump
+   *  decides and persists). The spellings: `signout`, `notify:play`,
+   *  `notify:quiet`, `ptt_target:<key>`. */
+  @go.name("NextCommand") def nextCommand(): String = ???
+  /** what the panel's account rows show — the session's identity at start,
+   *  "" "" when no session runs. Shown, never edited (the mac's rule). */
+  @go.name("SetAccount") def setAccount(hs: String, user: String): Unit = ???
+  /** which walkie-talkie mode the toggle draws (the stored answer, not a
+   *  default) — fed at prime and after every persist. */
+  @go.name("SetNotifyPlay") def setNotifyPlay(on: Boolean): Unit = ???
+  /** the PTT target picker's rows: names and keys tab-separated pairwise,
+   *  and the selected key ("" = follow the most recent interaction). Fed
+   *  when the snapshot's conversations change. */
+  @go.name("SetPttChoices") def setPttChoices(names: String, keys: String, selected: String): Unit = ???
+  /** present the mic alert (Open Settings / OK) on the root controller —
+   *  the pump gates it to once per run; this only presents. */
+  @go.name("ShowMicAlert") def showMicAlert(): Unit = ???
 
   // ---- the wata:// scheme (plan 0062) ---------------------------------------
   /** the oldest URL handed to the app (Info.plist registers `wata:`), or ""

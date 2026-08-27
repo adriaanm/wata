@@ -248,8 +248,7 @@ the shared files can carry it onto the handset.
   label prints `status: clear`. Session boundaries reset the label
   silently (`resetStatus`) — a dead session's last words must not
   linger over the setup screen, the mac's title-reset rule. The
-  strip's right end reserves room for the settings gear (plan 0078
-  surface 3, not built yet).
+  strip's right end holds the settings gear.
 - **A rejected session returns to the setup screen, with a reason.**
   The mac's "rejected → forget the secrets → back to the sheet"
   becomes "rejected → `FbConfig.forgetAndReload` → `setupWait`"
@@ -264,10 +263,51 @@ the shared files can carry it onto the handset.
   tree on the stage. Unreachable is NOT this arc: with stored
   credentials it keeps pumping on the boot screen (plan 0022's
   never-terminate) — nobody is standing at a sheet.
+- **Settings is a native chrome panel behind the ⚙ gear** (`chrome.go`):
+  a full-screen overlay over the container, plain UILabels/UIButtons via
+  the keypad's raw-selector idiom, rebuilt from setters on every open
+  exactly like macshell's `fillPrefs` — rebuilding is cheaper than
+  keeping controls in step. The mac's two rules are law: **Settings
+  shows the account, it does not edit it** (`SetAccount` at session
+  start, cleared at session end; changing the server IS re-pairing), and
+  **a control reports, it does not act** — every tap pushes a string
+  onto the command queue and `Pump.drainChrome` (one command a frame,
+  `NextCommand`, the mac's `pollChrome` pace) decides and persists on
+  the pump's thread, printing one assertable line per drained command.
+  The rows: signed-in-as / server; the walkie-talkie toggle
+  (`SetNotifyPlay` keeps the drawn state, a tap pushes
+  `notify:play|quiet`, the pump persists via `FbConfig.saveNotifyMode`
+  and prints `notify: mode play|quiet`); the PTT target picker (below);
+  and "Forget this server…" — iOS's Sign Out: it pushes `signout`
+  (printed verbatim), the pump ends the session and runs the SAME
+  `forgetAndReload` the rejected arc runs, entering `setupWait`
+  reason-less (nothing failed — the user decided).
+- **The PTT target picker writes `FbConfig.savePttTarget`** (plan 0067's
+  seam): "System talk button sends to:" with "whoever talked last" (key
+  "", the default) first, then the conversations. `Pump.feedChoices`
+  builds the rows from the snapshot once a frame, deduped — each
+  conversation's `convName`, keyed by its `roomId` or the contact id for
+  a DM room that does not exist yet (`PttChan.roomOf` resolves both when
+  the press comes) — and hands them over tab-joined
+  (`SetPttChoices(names, keys, selected)`). A tap pushes
+  `ptt_target:<key>`; the pump persists it and prints
+  `ptt: target "<key>"`, and `PttChan.descriptorStep` renames the system
+  pill on its own next frame.
+- **The mic alert points at Settings.app.** The first `AeRecordingError`
+  per run (`Pump.noteMicError`) prints `mic: banner` (the mac's line,
+  verbatim) and presents a system alert — "Wata can't use the
+  microphone. Allow it in Settings." — whose Open Settings button calls
+  `OpenURL("app-settings:")`, iOS's bounce to this app's page in
+  Settings.app (`ShowMicAlert`, a UIAlertController on the root
+  controller). Once per run; the shared MIC FAILED flash stays
+  per-attempt. The test arm is the mac's: `WATA_MAC_MIC_FAIL=1` under
+  the fake audio backend makes every capture open fail like a
+  TCC-denied microphone.
 
 - **The assertable surface is printed lines + the render probe**:
   `ready <userId>`, `screen boot|contacts|conversation` and
-  `status: <words>` per change, and
+  `status: <words>` per change, the chrome-command lines
+  (`notify: mode …`, `ptt: target "…"`, `signout`, `mic: banner`), and
   `paint <screen> lit=<n>/<m>` — a main-queue trampoline renders the
   live stage offscreen after the frame that changed the screen applied
   (one serial queue, publish order) and counts non-black pixels. That
