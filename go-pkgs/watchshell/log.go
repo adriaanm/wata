@@ -61,10 +61,13 @@ func TeeLog(path string) string {
 				continue
 			}
 		}
-		// Keep ONE previous generation: the truncate-per-launch contract
+		// Keep TWO previous generations: the truncate-per-launch contract
 		// means an unexpected relaunch (a crash, a watchdog kill) destroys
-		// exactly the run whose evidence mattered. Rename-then-truncate is
-		// cheap and makes `<path>.1` always the run before this one.
+		// exactly the run whose evidence mattered, and a crash is naturally
+		// followed by a does-it-repeat relaunch before anyone pulls logs.
+		// Rename-then-truncate is cheap and makes `<path>.1` the run before
+		// this one and `<path>.2` the one before that.
+		os.Rename(p+".1", p+".2")
 		os.Rename(p, p+".1")
 		f, err = os.OpenFile(p, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
 		if err == nil {

@@ -36,9 +36,12 @@ var (
 // success, else the error text; on failure the fds are left usable (at
 // worst one stream is already teed).
 func TeeLog(path string) string {
-	// Keep ONE previous generation (watchshell's rule, same reason): an
+	// Keep TWO previous generations (watchshell's rule, same reason): an
 	// unexpected relaunch destroys exactly the run whose evidence mattered,
-	// so `<path>.1` is always the run before this one.
+	// and a crash is naturally followed by a does-it-repeat relaunch before
+	// anyone pulls logs — so `<path>.1` is the run before this one and
+	// `<path>.2` the one before that.
+	os.Rename(path+".1", path+".2")
 	os.Rename(path, path+".1")
 	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
 	if err != nil {
