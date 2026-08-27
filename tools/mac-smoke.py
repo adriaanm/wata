@@ -249,7 +249,7 @@ def run(tmp):
                "tree 1: no Family row label")
         c.line(t1, lambda l: l.strip() == 'NSTextField 0 95 18 8 "Bob"',
                "tree 1: no Bob row label")
-        c.line(t1, lambda l: l.strip() == 'NSTextField 0 7 102 8 "UP/DN sel OK open"',
+        c.line(t1, lambda l: l.strip() == 'NSTextField 0 7 156 8 "UP/DN sel OK open PTT talk"',
                "tree 1: no footer legend")
         c.ok(not any('"1"' in l for l in t1), "tree 1: unplayed badge already present")
 

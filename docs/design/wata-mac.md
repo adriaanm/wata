@@ -841,7 +841,10 @@ next probe, and the only one that can.
   split exists for: no `access_token` key in the config file.
 - `just mac-smoke` (~30s, standalone like tui-smoke; macOS-only, not in
   ci): one fresh wata-server; alice's headless session asserts the
-  contact-list NATIVE hierarchy line by line, then bob (a tui session)
+  contact-list NATIVE hierarchy line by line — exact class, frame, and
+  label string, footer legends included, so any wording or layout change
+  in the shared bodies (`applets.scala`) must update these assertions in
+  the same commit or the gate goes red — then bob (a tui session)
   sends a voice message MID-SESSION and the smoke asserts the printed
   differ script is EXACTLY the unplayed-badge insert into the family
   row — then the key path (real kVK codes through the real table) opens
