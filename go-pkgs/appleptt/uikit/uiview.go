@@ -141,6 +141,16 @@ func (o UIView) SetContentStretch(v CGRect) {
 	o.ID.Send(selSetContentStretch, v)
 }
 
+// DirectionalLayoutMargins reads the UIView property directionalLayoutMargins.
+func (o UIView) DirectionalLayoutMargins() NSDirectionalEdgeInsets {
+	return objc.Send[NSDirectionalEdgeInsets](o.ID, selDirectionalLayoutMargins)
+}
+
+// SetDirectionalLayoutMargins writes the UIView property directionalLayoutMargins.
+func (o UIView) SetDirectionalLayoutMargins(v NSDirectionalEdgeInsets) {
+	o.ID.Send(selSetDirectionalLayoutMargins, v)
+}
+
 // ExclusiveTouch reads the UIView property exclusiveTouch.
 func (o UIView) ExclusiveTouch() bool {
 	return objc.Send[bool](o.ID, selIsExclusiveTouch)
@@ -217,6 +227,16 @@ func (o UIView) SetInsetsLayoutMarginsFromSafeArea(v bool) {
 	o.ID.Send(selSetInsetsLayoutMarginsFromSafeArea, v)
 }
 
+// LayoutMargins reads the UIView property layoutMargins.
+func (o UIView) LayoutMargins() UIEdgeInsets {
+	return objc.Send[UIEdgeInsets](o.ID, selLayoutMargins)
+}
+
+// SetLayoutMargins writes the UIView property layoutMargins.
+func (o UIView) SetLayoutMargins(v UIEdgeInsets) {
+	o.ID.Send(selSetLayoutMargins, v)
+}
+
 // MaskView reads the UIView property maskView.
 func (o UIView) MaskView() UIView {
 	return UIView{o.ID.Send(selMaskView)}
@@ -265,6 +285,11 @@ func (o UIView) PreservesSuperviewLayoutMargins() bool {
 // SetPreservesSuperviewLayoutMargins writes the UIView property preservesSuperviewLayoutMargins.
 func (o UIView) SetPreservesSuperviewLayoutMargins(v bool) {
 	o.ID.Send(selSetPreservesSuperviewLayoutMargins, v)
+}
+
+// SafeAreaInsets reads the UIView property safeAreaInsets.
+func (o UIView) SafeAreaInsets() UIEdgeInsets {
+	return objc.Send[UIEdgeInsets](o.ID, selSafeAreaInsets)
 }
 
 // Subviews reads the UIView property subviews.
@@ -330,6 +355,11 @@ func (c UIViewClass) LayerClass() objc.Class {
 // AddConstraints calls -[UIView addConstraints:].
 func (o UIView) AddConstraints(constraints NSArray) {
 	o.ID.Send(selAddConstraints, constraints.ID)
+}
+
+// AddGestureRecognizer calls -[UIView addGestureRecognizer:].
+func (o UIView) AddGestureRecognizer(gestureRecognizer UIGestureRecognizer) {
+	o.ID.Send(selAddGestureRecognizer, gestureRecognizer.ID)
 }
 
 // AddInteraction calls -[UIView addInteraction:].
@@ -417,6 +447,11 @@ func (o UIView) FrameForAlignmentRect(alignmentRect CGRect) CGRect {
 	return objc.Send[CGRect](o.ID, selFrameForAlignmentRect, alignmentRect)
 }
 
+// GestureRecognizerShouldBegin calls -[UIView gestureRecognizerShouldBegin:].
+func (o UIView) GestureRecognizerShouldBegin(gestureRecognizer UIGestureRecognizer) bool {
+	return objc.Send[bool](o.ID, selGestureRecognizerShouldBegin, gestureRecognizer.ID)
+}
+
 // Init calls -[UIView init].
 func (o UIView) Init() UIView {
 	return UIView{o.ID.Send(selInit)}
@@ -482,9 +517,19 @@ func (o UIView) RemoveFromSuperview() {
 	o.ID.Send(selRemoveFromSuperview)
 }
 
+// RemoveGestureRecognizer calls -[UIView removeGestureRecognizer:].
+func (o UIView) RemoveGestureRecognizer(gestureRecognizer UIGestureRecognizer) {
+	o.ID.Send(selRemoveGestureRecognizer, gestureRecognizer.ID)
+}
+
 // RemoveInteraction calls -[UIView removeInteraction:].
 func (o UIView) RemoveInteraction(interaction objc.ID) {
 	o.ID.Send(selRemoveInteraction, interaction)
+}
+
+// ResizableSnapshotViewFromRectAfterScreenUpdatesWithCapInsets calls -[UIView resizableSnapshotViewFromRect:afterScreenUpdates:withCapInsets:].
+func (o UIView) ResizableSnapshotViewFromRectAfterScreenUpdatesWithCapInsets(rect CGRect, afterUpdates bool, capInsets UIEdgeInsets) UIView {
+	return UIView{o.ID.Send(selResizableSnapshotViewFromRectAfterScreenUpdatesWithCapInsets, rect, afterUpdates, capInsets)}
 }
 
 // SafeAreaInsetsDidChange calls -[UIView safeAreaInsetsDidChange].

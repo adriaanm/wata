@@ -154,15 +154,27 @@
         "UILabel",
         "UIScreen",
         "UIView",
-        "UIWindow"
+        "UIWindow",
+        "UIControl",
+        "UIButton",
+        "UIScrollView",
+        "UIGestureRecognizer",
+        "UITapGestureRecognizer",
+        "UIImpactFeedbackGenerator",
+        "UIFontMetrics"
       ],
       "enums": [
-        "UIViewContentMode"
+        "UIViewContentMode",
+        "UIControlState",
+        "UIControlEvents",
+        "UIButtonType"
       ],
       "structs": [
         "CGPoint",
         "CGSize",
-        "CGRect"
+        "CGRect",
+        "UIEdgeInsets",
+        "NSDirectionalEdgeInsets"
       ],
       "opaque": [
         "NSData",

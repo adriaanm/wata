@@ -26,9 +26,19 @@ func GetUIImageClass() UIImageClass { return UIImageClass{objc.GetClass("UIImage
 // Alloc allocates an uninitialized UIImage (-[NSObject alloc]).
 func (c UIImageClass) Alloc() UIImage { return UIImage{objc.ID(c.Class).Send(selAlloc)} }
 
+// AlignmentRectInsets reads the UIImage property alignmentRectInsets.
+func (o UIImage) AlignmentRectInsets() UIEdgeInsets {
+	return objc.Send[UIEdgeInsets](o.ID, selAlignmentRectInsets)
+}
+
 // BaselineOffsetFromBottom reads the UIImage property baselineOffsetFromBottom.
 func (o UIImage) BaselineOffsetFromBottom() float64 {
 	return objc.Send[float64](o.ID, selBaselineOffsetFromBottom)
+}
+
+// CapInsets reads the UIImage property capInsets.
+func (o UIImage) CapInsets() UIEdgeInsets {
+	return objc.Send[UIEdgeInsets](o.ID, selCapInsets)
 }
 
 // Duration reads the UIImage property duration.
@@ -116,6 +126,11 @@ func (o UIImage) ImageRestrictedToStandardDynamicRange() UIImage {
 	return UIImage{o.ID.Send(selImageRestrictedToStandardDynamicRange)}
 }
 
+// ImageWithAlignmentRectInsets calls -[UIImage imageWithAlignmentRectInsets:].
+func (o UIImage) ImageWithAlignmentRectInsets(alignmentInsets UIEdgeInsets) UIImage {
+	return UIImage{o.ID.Send(selImageWithAlignmentRectInsets, alignmentInsets)}
+}
+
 // ImageWithBaselineOffsetFromBottom calls -[UIImage imageWithBaselineOffsetFromBottom:].
 func (o UIImage) ImageWithBaselineOffsetFromBottom(baselineOffset float64) UIImage {
 	return UIImage{o.ID.Send(selImageWithBaselineOffsetFromBottom, baselineOffset)}
@@ -169,6 +184,11 @@ func (o UIImage) PrepareThumbnailOfSizeCompletionHandler(size CGSize, completion
 	o.ID.Send(selPrepareThumbnailOfSizeCompletionHandler, size, blockCompletionHandler)
 }
 
+// ResizableImageWithCapInsets calls -[UIImage resizableImageWithCapInsets:].
+func (o UIImage) ResizableImageWithCapInsets(capInsets UIEdgeInsets) UIImage {
+	return UIImage{o.ID.Send(selResizableImageWithCapInsets, capInsets)}
+}
+
 // StretchableImageWithLeftCapWidthTopCapHeight calls -[UIImage stretchableImageWithLeftCapWidth:topCapHeight:].
 func (o UIImage) StretchableImageWithLeftCapWidthTopCapHeight(leftCapWidth int, topCapHeight int) UIImage {
 	return UIImage{o.ID.Send(selStretchableImageWithLeftCapWidthTopCapHeight, leftCapWidth, topCapHeight)}
@@ -182,6 +202,11 @@ func (c UIImageClass) AnimatedImageNamedDuration(name string, duration float64) 
 // AnimatedImageWithImagesDuration calls +[UIImage animatedImageWithImages:duration:].
 func (c UIImageClass) AnimatedImageWithImagesDuration(images NSArray, duration float64) UIImage {
 	return UIImage{objc.ID(c.Class).Send(selAnimatedImageWithImagesDuration, images.ID, duration)}
+}
+
+// AnimatedResizableImageNamedCapInsetsDuration calls +[UIImage animatedResizableImageNamed:capInsets:duration:].
+func (c UIImageClass) AnimatedResizableImageNamedCapInsetsDuration(name string, capInsets UIEdgeInsets, duration float64) UIImage {
+	return UIImage{objc.ID(c.Class).Send(selAnimatedResizableImageNamedCapInsetsDuration, objcrt.NSString(name), capInsets, duration)}
 }
 
 // ImageNamed calls +[UIImage imageNamed:].

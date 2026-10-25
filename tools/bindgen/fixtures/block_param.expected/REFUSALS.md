@@ -6,4 +6,6 @@ Every allowlisted declaration this generator could not express in Go,
 with the reason. This is the worklist: a refusal is either a mapping the
 generator should learn or a decl the allowlist should stop asking for.
 
+- `WFSession` `@property handler` — block-typed property
+- `WFSession` `makeHandler` — returns a block
 - `WFSession` `runNested:` — nested block

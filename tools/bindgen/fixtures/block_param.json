@@ -4,13 +4,18 @@
     {
       "kind": "ObjCInterfaceDecl",
       "name": "WFSession",
-      "super": {"kind": "ObjCInterfaceDecl", "name": "NSObject"},
+      "super": {
+        "kind": "ObjCInterfaceDecl",
+        "name": "NSObject"
+      },
       "inner": [
         {
           "kind": "ObjCMethodDecl",
           "name": "sessionWithHandler:",
           "wataDoc": "The completion handler is called once the session exists.",
-          "returnType": {"qualType": "void"},
+          "returnType": {
+            "qualType": "void"
+          },
           "instance": false,
           "inner": [
             {
@@ -27,7 +32,9 @@
           "kind": "ObjCMethodDecl",
           "name": "eachName:",
           "wataDoc": "A block that returns a value, and takes a bridged NSString.",
-          "returnType": {"qualType": "void"},
+          "returnType": {
+            "qualType": "void"
+          },
           "instance": true,
           "inner": [
             {
@@ -44,7 +51,9 @@
           "kind": "ObjCMethodDecl",
           "name": "runNested:",
           "wataDoc": "A block taking a block is refused.",
-          "returnType": {"qualType": "void"},
+          "returnType": {
+            "qualType": "void"
+          },
           "instance": true,
           "inner": [
             {
@@ -56,6 +65,27 @@
               }
             }
           ]
+        },
+        {
+          "kind": "ObjCMethodDecl",
+          "name": "makeHandler",
+          "wataDoc": "A method RETURNING a block is refused: a block crosses only as a parameter.",
+          "returnType": {
+            "desugaredQualType": "void (^)(void)",
+            "qualType": "void (^ _Nonnull)(void)"
+          },
+          "instance": true
+        },
+        {
+          "kind": "ObjCPropertyDecl",
+          "name": "handler",
+          "wataDoc": "A block-typed property is refused, getter and setter alike.",
+          "type": {
+            "desugaredQualType": "void (^)(void)",
+            "qualType": "void (^ _Nonnull)(void)"
+          },
+          "nonatomic": true,
+          "copy": true
         }
       ]
     }

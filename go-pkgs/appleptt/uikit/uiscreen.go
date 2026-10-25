@@ -88,6 +88,11 @@ func (o UIScreen) NativeScale() float64 {
 	return objc.Send[float64](o.ID, selNativeScale)
 }
 
+// OverscanCompensationInsets reads the UIScreen property overscanCompensationInsets.
+func (o UIScreen) OverscanCompensationInsets() UIEdgeInsets {
+	return objc.Send[UIEdgeInsets](o.ID, selOverscanCompensationInsets)
+}
+
 // PotentialEDRHeadroom reads the UIScreen property potentialEDRHeadroom.
 func (o UIScreen) PotentialEDRHeadroom() float64 {
 	return objc.Send[float64](o.ID, selPotentialEDRHeadroom)

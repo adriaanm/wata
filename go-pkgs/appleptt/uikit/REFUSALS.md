@@ -73,6 +73,23 @@ generator should learn or a decl the allowlist should stop asking for.
 - `UIApplication` `setStatusBarOrientation:animated:` — no Go mapping for 'UIInterfaceOrientation'
 - `UIApplication` `setStatusBarStyle:animated:` — no Go mapping for 'UIStatusBarStyle'
 - `UIApplication` `supportedInterfaceOrientationsForWindow:` — no Go mapping for 'UIInterfaceOrientationMask'
+- `UIButton` `@property configuration` — UIButtonConfiguration is not on the allowlist (add it to classes or opaque)
+- `UIButton` `@property configurationUpdateHandler` — block-typed property
+- `UIButton` `@property currentAttributedTitle` — NSAttributedString is not on the allowlist (add it to classes or opaque)
+- `UIButton` `@property currentPreferredSymbolConfiguration` — UIImageSymbolConfiguration is not on the allowlist (add it to classes or opaque)
+- `UIButton` `@property menu` — UIMenu is not on the allowlist (add it to classes or opaque)
+- `UIButton` `@property pointerStyleProvider` — UIPointerStyle is not on the allowlist (add it to classes or opaque)
+- `UIButton` `@property preferredMenuElementOrder` — no Go mapping for 'UIContextMenuConfigurationElementOrder'
+- `UIButton` `@property role` — no Go mapping for 'UIButtonRole'
+- `UIButton` `attributedTitleForState:` — NSAttributedString is not on the allowlist (add it to classes or opaque)
+- `UIButton` `buttonWithConfiguration:primaryAction:` — UIButtonConfiguration is not on the allowlist (add it to classes or opaque)
+- `UIButton` `buttonWithType:primaryAction:` — UIAction is not on the allowlist (add it to classes or opaque)
+- `UIButton` `initWithCoder:` — NSCoder is not on the allowlist (add it to classes or opaque)
+- `UIButton` `initWithFrame:primaryAction:` — UIAction is not on the allowlist (add it to classes or opaque)
+- `UIButton` `preferredSymbolConfigurationForImageInState:` — UIImageSymbolConfiguration is not on the allowlist (add it to classes or opaque)
+- `UIButton` `setAttributedTitle:forState:` — NSAttributedString is not on the allowlist (add it to classes or opaque)
+- `UIButton` `setPreferredSymbolConfiguration:forImageInState:` — UIImageSymbolConfiguration is not on the allowlist (add it to classes or opaque)
+- `UIButton` `systemButtonWithPrimaryAction:` — UIAction is not on the allowlist (add it to classes or opaque)
 - `UIColor` `@property CGColor` — no Go mapping for 'CGColorRef _Nonnull'
 - `UIColor` `@property CIColor` — CIColor is not on the allowlist (add it to classes or opaque)
 - `UIColor` `CGColor` — no Go mapping for 'CGColorRef _Nonnull'
@@ -88,13 +105,53 @@ generator should learn or a decl the allowlist should stop asking for.
 - `UIColor` `initWithCIColor:` — CIColor is not on the allowlist (add it to classes or opaque)
 - `UIColor` `initWithDynamicProvider:` — UITraitCollection is not on the allowlist (add it to classes or opaque)
 - `UIColor` `resolvedColorWithTraitCollection:` — UITraitCollection is not on the allowlist (add it to classes or opaque)
+- `UIControl` `@property allTargets` — NSSet is not on the allowlist (add it to classes or opaque)
+- `UIControl` `@property contentHorizontalAlignment` — no Go mapping for 'UIControlContentHorizontalAlignment'
+- `UIControl` `@property contentVerticalAlignment` — no Go mapping for 'UIControlContentVerticalAlignment'
+- `UIControl` `@property contextMenuInteraction` — UIContextMenuInteraction is not on the allowlist (add it to classes or opaque)
+- `UIControl` `@property effectiveContentHorizontalAlignment` — no Go mapping for 'UIControlContentHorizontalAlignment'
+- `UIControl` `@property toolTipInteraction` — UIToolTipInteraction is not on the allowlist (add it to classes or opaque)
+- `UIControl` `addAction:forControlEvents:` — UIAction is not on the allowlist (add it to classes or opaque)
+- `UIControl` `beginTrackingWithTouch:withEvent:` — UITouch is not on the allowlist (add it to classes or opaque)
+- `UIControl` `cancelTrackingWithEvent:` — UIEvent is not on the allowlist (add it to classes or opaque)
+- `UIControl` `contextMenuInteraction:configurationForMenuAtLocation:` — UIContextMenuInteraction is not on the allowlist (add it to classes or opaque)
+- `UIControl` `contextMenuInteraction:previewForDismissingMenuWithConfiguration:` — UIContextMenuInteraction is not on the allowlist (add it to classes or opaque)
+- `UIControl` `contextMenuInteraction:previewForHighlightingMenuWithConfiguration:` — UIContextMenuInteraction is not on the allowlist (add it to classes or opaque)
+- `UIControl` `contextMenuInteraction:willDisplayMenuForConfiguration:animator:` — UIContextMenuInteraction is not on the allowlist (add it to classes or opaque)
+- `UIControl` `contextMenuInteraction:willEndForConfiguration:animator:` — UIContextMenuInteraction is not on the allowlist (add it to classes or opaque)
+- `UIControl` `continueTrackingWithTouch:withEvent:` — UITouch is not on the allowlist (add it to classes or opaque)
+- `UIControl` `endTrackingWithTouch:withEvent:` — UITouch is not on the allowlist (add it to classes or opaque)
+- `UIControl` `enumerateEventHandlers:` — UIAction is not on the allowlist (add it to classes or opaque)
+- `UIControl` `initWithCoder:` — NSCoder is not on the allowlist (add it to classes or opaque)
+- `UIControl` `initWithFrame:primaryAction:` — UIAction is not on the allowlist (add it to classes or opaque)
+- `UIControl` `menuAttachmentPointForConfiguration:` — UIContextMenuConfiguration is not on the allowlist (add it to classes or opaque)
+- `UIControl` `removeAction:forControlEvents:` — UIAction is not on the allowlist (add it to classes or opaque)
+- `UIControl` `sendAction:` — UIAction is not on the allowlist (add it to classes or opaque)
+- `UIControl` `sendAction:to:forEvent:` — UIEvent is not on the allowlist (add it to classes or opaque)
 - `UIFont` `@property fontDescriptor` — UIFontDescriptor is not on the allowlist (add it to classes or opaque)
 - `UIFont` `fontWithDescriptor:size:` — UIFontDescriptor is not on the allowlist (add it to classes or opaque)
 - `UIFont` `preferredFontForTextStyle:compatibleWithTraitCollection:` — UITraitCollection is not on the allowlist (add it to classes or opaque)
+- `UIFontMetrics` `scaledFontForFont:compatibleWithTraitCollection:` — UITraitCollection is not on the allowlist (add it to classes or opaque)
+- `UIFontMetrics` `scaledFontForFont:maximumPointSize:compatibleWithTraitCollection:` — UITraitCollection is not on the allowlist (add it to classes or opaque)
+- `UIFontMetrics` `scaledValueForValue:compatibleWithTraitCollection:` — UITraitCollection is not on the allowlist (add it to classes or opaque)
+- `UIGestureRecognizer` `@property buttonMask` — no Go mapping for 'UIEventButtonMask'
+- `UIGestureRecognizer` `@property modifierFlags` — no Go mapping for 'UIKeyModifierFlags'
+- `UIGestureRecognizer` `@property state` — no Go mapping for 'UIGestureRecognizerState'
+- `UIGestureRecognizer` `ignorePress:forEvent:` — UIPress is not on the allowlist (add it to classes or opaque)
+- `UIGestureRecognizer` `ignoreTouch:forEvent:` — UITouch is not on the allowlist (add it to classes or opaque)
+- `UIGestureRecognizer` `initWithCoder:` — NSCoder is not on the allowlist (add it to classes or opaque)
+- `UIGestureRecognizer` `pressesBegan:withEvent:` — NSSet is not on the allowlist (add it to classes or opaque)
+- `UIGestureRecognizer` `pressesCancelled:withEvent:` — NSSet is not on the allowlist (add it to classes or opaque)
+- `UIGestureRecognizer` `pressesChanged:withEvent:` — NSSet is not on the allowlist (add it to classes or opaque)
+- `UIGestureRecognizer` `pressesEnded:withEvent:` — NSSet is not on the allowlist (add it to classes or opaque)
+- `UIGestureRecognizer` `shouldReceiveEvent:` — UIEvent is not on the allowlist (add it to classes or opaque)
+- `UIGestureRecognizer` `touchesBegan:withEvent:` — NSSet is not on the allowlist (add it to classes or opaque)
+- `UIGestureRecognizer` `touchesCancelled:withEvent:` — NSSet is not on the allowlist (add it to classes or opaque)
+- `UIGestureRecognizer` `touchesEnded:withEvent:` — NSSet is not on the allowlist (add it to classes or opaque)
+- `UIGestureRecognizer` `touchesEstimatedPropertiesUpdated:` — NSSet is not on the allowlist (add it to classes or opaque)
+- `UIGestureRecognizer` `touchesMoved:withEvent:` — NSSet is not on the allowlist (add it to classes or opaque)
 - `UIImage` `@property CGImage` — no Go mapping for 'CGImageRef _Nullable'
 - `UIImage` `@property CIImage` — CIImage is not on the allowlist (add it to classes or opaque)
-- `UIImage` `@property alignmentRectInsets` — struct UIEdgeInsets passed by value is not on the allowlist (add it to structs)
-- `UIImage` `@property capInsets` — struct UIEdgeInsets passed by value is not on the allowlist (add it to structs)
 - `UIImage` `@property configuration` — UIImageConfiguration is not on the allowlist (add it to classes or opaque)
 - `UIImage` `@property imageAsset` — UIImageAsset is not on the allowlist (add it to classes or opaque)
 - `UIImage` `@property imageOrientation` — no Go mapping for 'UIImageOrientation'
@@ -104,15 +161,13 @@ generator should learn or a decl the allowlist should stop asking for.
 - `UIImage` `@property symbolConfiguration` — UIImageSymbolConfiguration is not on the allowlist (add it to classes or opaque)
 - `UIImage` `@property traitCollection` — UITraitCollection is not on the allowlist (add it to classes or opaque)
 - `UIImage` `CGImage` — no Go mapping for 'CGImageRef _Nullable'
-- `UIImage` `animatedResizableImageNamed:capInsets:duration:` — struct UIEdgeInsets passed by value is not on the allowlist (add it to structs)
-- `UIImage` `animatedResizableImageNamed:capInsets:resizingMode:duration:` — struct UIEdgeInsets passed by value is not on the allowlist (add it to structs)
+- `UIImage` `animatedResizableImageNamed:capInsets:resizingMode:duration:` — no Go mapping for 'UIImageResizingMode'
 - `UIImage` `drawAtPoint:blendMode:alpha:` — no Go mapping for 'CGBlendMode'
 - `UIImage` `drawInRect:blendMode:alpha:` — no Go mapping for 'CGBlendMode'
 - `UIImage` `imageByApplyingSymbolConfiguration:` — UIImageSymbolConfiguration is not on the allowlist (add it to classes or opaque)
 - `UIImage` `imageNamed:inBundle:compatibleWithTraitCollection:` — NSBundle is not on the allowlist (add it to classes or opaque)
 - `UIImage` `imageNamed:inBundle:variableValue:withConfiguration:` — NSBundle is not on the allowlist (add it to classes or opaque)
 - `UIImage` `imageNamed:inBundle:withConfiguration:` — NSBundle is not on the allowlist (add it to classes or opaque)
-- `UIImage` `imageWithAlignmentRectInsets:` — struct UIEdgeInsets passed by value is not on the allowlist (add it to structs)
 - `UIImage` `imageWithCGImage:` — no Go mapping for 'CGImageRef _Nonnull'
 - `UIImage` `imageWithCGImage:scale:orientation:` — no Go mapping for 'CGImageRef _Nonnull'
 - `UIImage` `imageWithCIImage:` — CIImage is not on the allowlist (add it to classes or opaque)
@@ -124,8 +179,7 @@ generator should learn or a decl the allowlist should stop asking for.
 - `UIImage` `initWithCGImage:scale:orientation:` — no Go mapping for 'CGImageRef _Nonnull'
 - `UIImage` `initWithCIImage:` — CIImage is not on the allowlist (add it to classes or opaque)
 - `UIImage` `initWithCIImage:scale:orientation:` — CIImage is not on the allowlist (add it to classes or opaque)
-- `UIImage` `resizableImageWithCapInsets:` — struct UIEdgeInsets passed by value is not on the allowlist (add it to structs)
-- `UIImage` `resizableImageWithCapInsets:resizingMode:` — struct UIEdgeInsets passed by value is not on the allowlist (add it to structs)
+- `UIImage` `resizableImageWithCapInsets:resizingMode:` — no Go mapping for 'UIImageResizingMode'
 - `UIImage` `systemImageNamed:compatibleWithTraitCollection:` — UITraitCollection is not on the allowlist (add it to classes or opaque)
 - `UIImage` `systemImageNamed:variableValue:withConfiguration:` — UIImageConfiguration is not on the allowlist (add it to classes or opaque)
 - `UIImage` `systemImageNamed:withConfiguration:` — UIImageConfiguration is not on the allowlist (add it to classes or opaque)
@@ -146,6 +200,7 @@ generator should learn or a decl the allowlist should stop asking for.
 - `UIImageView` `setSymbolImage:withContentTransition:` — NSSymbolContentTransition is not on the allowlist (add it to classes or opaque)
 - `UIImageView` `setSymbolImage:withContentTransition:options:` — NSSymbolContentTransition is not on the allowlist (add it to classes or opaque)
 - `UIImageView` `setSymbolImage:withContentTransition:options:completion:` — NSSymbolContentTransition is not on the allowlist (add it to classes or opaque)
+- `UIImpactFeedbackGenerator` `feedbackGeneratorWithStyle:forView:` — no Go mapping for 'UIImpactFeedbackStyle'
 - `UILabel` `@property attributedText` — NSAttributedString is not on the allowlist (add it to classes or opaque)
 - `UILabel` `@property baselineAdjustment` — no Go mapping for 'UIBaselineAdjustment'
 - `UILabel` `@property lineBreakMode` — no Go mapping for 'NSLineBreakMode'
@@ -157,15 +212,30 @@ generator should learn or a decl the allowlist should stop asking for.
 - `UIScreen` `@property fixedCoordinateSpace` — no Go mapping for 'API_AVAILABLE id<UICoordinateSpace>'
 - `UIScreen` `@property focusedItem` — no Go mapping for 'API_UNAVAILABLE id<UIFocusItem>'
 - `UIScreen` `@property overscanCompensation` — no Go mapping for 'UIScreenOverscanCompensation'
-- `UIScreen` `@property overscanCompensationInsets` — struct UIEdgeInsets passed by value is not on the allowlist (add it to structs)
 - `UIScreen` `@property preferredMode` — UIScreenMode is not on the allowlist (add it to classes or opaque)
 - `UIScreen` `@property referenceDisplayModeStatus` — no Go mapping for 'UIScreenReferenceDisplayModeStatus'
 - `UIScreen` `displayLinkWithTarget:selector:` — CADisplayLink is not on the allowlist (add it to classes or opaque)
+- `UIScrollView` `@property bottomEdgeEffect` — UIScrollEdgeEffect is not on the allowlist (add it to classes or opaque)
+- `UIScrollView` `@property contentInsetAdjustmentBehavior` — no Go mapping for 'UIScrollViewContentInsetAdjustmentBehavior'
+- `UIScrollView` `@property contentLayoutGuide` — UILayoutGuide is not on the allowlist (add it to classes or opaque)
+- `UIScrollView` `@property frameLayoutGuide` — UILayoutGuide is not on the allowlist (add it to classes or opaque)
+- `UIScrollView` `@property indexDisplayMode` — no Go mapping for 'UIScrollViewIndexDisplayMode'
+- `UIScrollView` `@property indicatorStyle` — no Go mapping for 'UIScrollViewIndicatorStyle'
+- `UIScrollView` `@property keyboardDismissMode` — no Go mapping for 'UIScrollViewKeyboardDismissMode'
+- `UIScrollView` `@property leftEdgeEffect` — UIScrollEdgeEffect is not on the allowlist (add it to classes or opaque)
+- `UIScrollView` `@property lookToScrollAxes` — no Go mapping for 'UIAxis'
+- `UIScrollView` `@property panGestureRecognizer` — UIPanGestureRecognizer is not on the allowlist (add it to classes or opaque)
+- `UIScrollView` `@property pinchGestureRecognizer` — UIPinchGestureRecognizer is not on the allowlist (add it to classes or opaque)
+- `UIScrollView` `@property refreshControl` — UIRefreshControl is not on the allowlist (add it to classes or opaque)
+- `UIScrollView` `@property rightEdgeEffect` — UIScrollEdgeEffect is not on the allowlist (add it to classes or opaque)
+- `UIScrollView` `@property topEdgeEffect` — UIScrollEdgeEffect is not on the allowlist (add it to classes or opaque)
+- `UIScrollView` `scrollIndicatorInsets` — Go name ScrollIndicatorInsets taken
+- `UIScrollView` `touchesShouldBegin:withEvent:inContentView:` — NSSet is not on the allowlist (add it to classes or opaque)
+- `UITapGestureRecognizer` `@property buttonMaskRequired` — no Go mapping for 'UIEventButtonMask'
 - `UIView` `@property autoresizingMask` — no Go mapping for 'UIViewAutoresizing'
 - `UIView` `@property bottomAnchor` — NSLayoutYAxisAnchor is not on the allowlist (add it to classes or opaque)
 - `UIView` `@property centerXAnchor` — NSLayoutXAxisAnchor is not on the allowlist (add it to classes or opaque)
 - `UIView` `@property centerYAnchor` — NSLayoutYAxisAnchor is not on the allowlist (add it to classes or opaque)
-- `UIView` `@property directionalLayoutMargins` — struct NSDirectionalEdgeInsets passed by value is not on the allowlist (add it to structs)
 - `UIView` `@property effectiveUserInterfaceLayoutDirection` — no Go mapping for 'UIUserInterfaceLayoutDirection'
 - `UIView` `@property firstBaselineAnchor` — NSLayoutYAxisAnchor is not on the allowlist (add it to classes or opaque)
 - `UIView` `@property focusEffect` — UIFocusEffect is not on the allowlist (add it to classes or opaque)
@@ -173,13 +243,11 @@ generator should learn or a decl the allowlist should stop asking for.
 - `UIView` `@property keyboardLayoutGuide` — UIKeyboardLayoutGuide is not on the allowlist (add it to classes or opaque)
 - `UIView` `@property lastBaselineAnchor` — NSLayoutYAxisAnchor is not on the allowlist (add it to classes or opaque)
 - `UIView` `@property layer` — CALayer is not on the allowlist (add it to classes or opaque)
-- `UIView` `@property layoutMargins` — struct UIEdgeInsets passed by value is not on the allowlist (add it to structs)
 - `UIView` `@property layoutMarginsGuide` — UILayoutGuide is not on the allowlist (add it to classes or opaque)
 - `UIView` `@property leadingAnchor` — NSLayoutXAxisAnchor is not on the allowlist (add it to classes or opaque)
 - `UIView` `@property leftAnchor` — NSLayoutXAxisAnchor is not on the allowlist (add it to classes or opaque)
 - `UIView` `@property readableContentGuide` — UILayoutGuide is not on the allowlist (add it to classes or opaque)
 - `UIView` `@property rightAnchor` — NSLayoutXAxisAnchor is not on the allowlist (add it to classes or opaque)
-- `UIView` `@property safeAreaInsets` — struct UIEdgeInsets passed by value is not on the allowlist (add it to structs)
 - `UIView` `@property safeAreaLayoutGuide` — UILayoutGuide is not on the allowlist (add it to classes or opaque)
 - `UIView` `@property semanticContentAttribute` — no Go mapping for 'UISemanticContentAttribute'
 - `UIView` `@property tintAdjustmentMode` — no Go mapping for 'UIViewTintAdjustmentMode'
@@ -189,7 +257,6 @@ generator should learn or a decl the allowlist should stop asking for.
 - `UIView` `@property transform3D` — struct CATransform3D passed by value is not on the allowlist (add it to structs)
 - `UIView` `@property widthAnchor` — NSLayoutDimension is not on the allowlist (add it to classes or opaque)
 - `UIView` `addConstraint:` — NSLayoutConstraint is not on the allowlist (add it to classes or opaque)
-- `UIView` `addGestureRecognizer:` — UIGestureRecognizer is not on the allowlist (add it to classes or opaque)
 - `UIView` `addLayoutGuide:` — UILayoutGuide is not on the allowlist (add it to classes or opaque)
 - `UIView` `addMotionEffect:` — UIMotionEffect is not on the allowlist (add it to classes or opaque)
 - `UIView` `animateKeyframesWithDuration:delay:options:animations:completion:` — no Go mapping for 'UIViewKeyframeAnimationOptions'
@@ -206,17 +273,14 @@ generator should learn or a decl the allowlist should stop asking for.
 - `UIView` `edgeInsetsForLayoutRegion:` — UIViewLayoutRegion is not on the allowlist (add it to classes or opaque)
 - `UIView` `effectiveRadiusForCorner:` — no Go mapping for 'UIRectCorner'
 - `UIView` `encodeRestorableStateWithCoder:` — NSCoder is not on the allowlist (add it to classes or opaque)
-- `UIView` `gestureRecognizerShouldBegin:` — UIGestureRecognizer is not on the allowlist (add it to classes or opaque)
 - `UIView` `hitTest:withEvent:` — UIEvent is not on the allowlist (add it to classes or opaque)
 - `UIView` `initWithCoder:` — NSCoder is not on the allowlist (add it to classes or opaque)
 - `UIView` `layoutGuideForLayoutRegion:` — UIViewLayoutRegion is not on the allowlist (add it to classes or opaque)
 - `UIView` `performSystemAnimation:onViews:options:animations:completion:` — no Go mapping for 'UISystemAnimation'
 - `UIView` `pointInside:withEvent:` — UIEvent is not on the allowlist (add it to classes or opaque)
 - `UIView` `removeConstraint:` — NSLayoutConstraint is not on the allowlist (add it to classes or opaque)
-- `UIView` `removeGestureRecognizer:` — UIGestureRecognizer is not on the allowlist (add it to classes or opaque)
 - `UIView` `removeLayoutGuide:` — UILayoutGuide is not on the allowlist (add it to classes or opaque)
 - `UIView` `removeMotionEffect:` — UIMotionEffect is not on the allowlist (add it to classes or opaque)
-- `UIView` `resizableSnapshotViewFromRect:afterScreenUpdates:withCapInsets:` — struct UIEdgeInsets passed by value is not on the allowlist (add it to structs)
 - `UIView` `setAnimationCurve:` — no Go mapping for 'UIViewAnimationCurve'
 - `UIView` `setAnimationStartDate:` — NSDate is not on the allowlist (add it to classes or opaque)
 - `UIView` `setAnimationTransition:forView:cache:` — no Go mapping for 'UIViewAnimationTransition'

@@ -9,6 +9,61 @@
 
 package uikit
 
+// UIButtonType is the ObjC enum UIButtonType (long).
+type UIButtonType int
+
+const (
+	UIButtonTypeCustom           UIButtonType = 0
+	UIButtonTypeSystem           UIButtonType = 1
+	UIButtonTypeDetailDisclosure UIButtonType = 2
+	UIButtonTypeInfoLight        UIButtonType = 3
+	UIButtonTypeInfoDark         UIButtonType = 4
+	UIButtonTypeContactAdd       UIButtonType = 5
+	UIButtonTypePlain            UIButtonType = 6
+	UIButtonTypeClose            UIButtonType = 7
+	UIButtonTypeRoundedRect      UIButtonType = 1
+)
+
+// UIControlEvents is the ObjC enum UIControlEvents (unsigned long).
+type UIControlEvents uint
+
+const (
+	UIControlEventTouchDown              UIControlEvents = 1
+	UIControlEventTouchDownRepeat        UIControlEvents = 2
+	UIControlEventTouchDragInside        UIControlEvents = 4
+	UIControlEventTouchDragOutside       UIControlEvents = 8
+	UIControlEventTouchDragEnter         UIControlEvents = 16
+	UIControlEventTouchDragExit          UIControlEvents = 32
+	UIControlEventTouchUpInside          UIControlEvents = 64
+	UIControlEventTouchUpOutside         UIControlEvents = 128
+	UIControlEventTouchCancel            UIControlEvents = 256
+	UIControlEventValueChanged           UIControlEvents = 4096
+	UIControlEventPrimaryActionTriggered UIControlEvents = 8192
+	UIControlEventMenuActionTriggered    UIControlEvents = 16384
+	UIControlEventEditingDidBegin        UIControlEvents = 65536
+	UIControlEventEditingChanged         UIControlEvents = 131072
+	UIControlEventEditingDidEnd          UIControlEvents = 262144
+	UIControlEventEditingDidEndOnExit    UIControlEvents = 524288
+	UIControlEventAllTouchEvents         UIControlEvents = 4095
+	UIControlEventAllEditingEvents       UIControlEvents = 983040
+	UIControlEventApplicationReserved    UIControlEvents = 251658240
+	UIControlEventSystemReserved         UIControlEvents = 4026531840
+	UIControlEventAllEvents              UIControlEvents = 4294967295
+)
+
+// UIControlState is the ObjC enum UIControlState (unsigned long).
+type UIControlState uint
+
+const (
+	UIControlStateNormal      UIControlState = 0
+	UIControlStateHighlighted UIControlState = 1
+	UIControlStateDisabled    UIControlState = 2
+	UIControlStateSelected    UIControlState = 4
+	UIControlStateFocused     UIControlState = 8
+	UIControlStateApplication UIControlState = 16711680
+	UIControlStateReserved    UIControlState = 4278190080
+)
+
 // UIViewContentMode is the ObjC enum UIViewContentMode (long).
 type UIViewContentMode int
 

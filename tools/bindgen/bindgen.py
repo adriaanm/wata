@@ -1217,6 +1217,13 @@ class Emitter:
         except Unmappable as exc:
             self.refusals.append(Refusal(cls.name, f"@property {p.name}", str(exc)))
             return []
+        if t.block is not None:
+            # A block crosses into ObjC only as a PARAMETER, where the emitter
+            # wraps the Go func in objc.NewBlock. Handing one BACK would hand
+            # the caller a raw Block it has no typed way to invoke, so the
+            # decl is refused with its reason rather than emitted unusably.
+            self.refusals.append(Refusal(cls.name, f"@property {p.name}", "block-typed property"))
+            return []
         out: list[str] = []
         getter = go_name(p.name)
         if getter in taken:
@@ -1254,6 +1261,9 @@ class Emitter:
             sig = self.signature(meth, cls.name)
         except Unmappable as exc:
             self.refusals.append(Refusal(cls.name, meth.sel, str(exc)))
+            return []
+        if sig["ret"].block is not None:
+            self.refusals.append(Refusal(cls.name, meth.sel, "returns a block"))
             return []
         taken.add(name)
         for t in sig["types"]:

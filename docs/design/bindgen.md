@@ -204,6 +204,16 @@ pointer pairs (`void *` + length), enums not on the allowlist, classes not on
 the allowlist, nested blocks, a non-trailing `NSError **`, an incoming block
 with a non-void return, and a callback returning a block.
 
+**A block crosses only as a parameter**, in either direction of call: an
+outgoing one is wrapped in `objc.NewBlock` from the Go func, and an incoming
+one is copied into a typed handle. Handing one BACK — a method returning a
+block, or a block-typed property — would give the caller a raw `objc.Block`
+with no typed way to invoke it, so those decls are refused (`returns a
+block`, `block-typed property`) with both halves of the property going, since
+the generator emits a property as a getter/setter pair. The one exception is
+`configurationUpdateHandler`-style styling that would need it: nothing does
+yet, and learning the mapping then is cheaper than carrying an unusable one.
+
 `NS_UNAVAILABLE` and deprecated declarations are skipped silently: the SDK is
 saying "not callable", which is not a gap.
 

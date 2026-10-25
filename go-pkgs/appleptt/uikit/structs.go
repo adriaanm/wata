@@ -26,3 +26,19 @@ type CGSize struct {
 	Width  float64
 	Height float64
 }
+
+// NSDirectionalEdgeInsets — Specifically for use in methods and functions supporting user interface layout direction
+type NSDirectionalEdgeInsets struct {
+	Top      float64
+	Leading  float64
+	Bottom   float64
+	Trailing float64
+}
+
+// UIEdgeInsets is the C struct UIEdgeInsets (struct UIEdgeInsets), by value.
+type UIEdgeInsets struct {
+	Top    float64
+	Left   float64
+	Bottom float64
+	Right  float64
+}

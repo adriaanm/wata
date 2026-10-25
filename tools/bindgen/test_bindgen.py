@@ -113,6 +113,13 @@ class Refusals(unittest.TestCase):
     def test_nested_block(self) -> None:
         self.assertEqual(self.refusals("block_param")["runNested:"], "nested block")
 
+    def test_block_returned_is_refused(self) -> None:
+        """A block crosses only as a parameter: returning one hands back an
+        untyped objc.Block, so the decl is refused rather than emitted unusably."""
+        r = self.refusals("block_param")
+        self.assertEqual(r["makeHandler"], "returns a block")
+        self.assertEqual(r["@property handler"], "block-typed property")
+
     def test_block_in_callback_is_mapped(self) -> None:
         """A void-returning block parameter becomes an incoming-block handle."""
         r = self.refusals("protocol")
