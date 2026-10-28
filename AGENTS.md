@@ -3,6 +3,27 @@
 Read [CLAUDE.md](CLAUDE.md) for the project's operating rules, layout,
 verification gates, and cross-repo ticket protocol.
 
+## Authenticated Git through the sandbox
+
+Commands needing host credentials use a **command exception**, not a request
+for access to credential files. For example, to update the compiler clone:
+
+```text
+request_sandbox_exception
+  surface="command"
+  target="git -C .toolchain/sgola pull --ff-only origin main"
+  scope="once"
+  reason="repin sgola"
+```
+
+After the tool grants host execution, run that exact command unchanged as the
+next `bash` call. Include `git -C <repo>` when the target differs from the
+session's working directory; a bare pull would otherwise operate on Wata.
+Do not add `cd`, shell chaining, redirects, or an interpreter to an approved
+command. Request a separate exception for each distinct remote operation.
+A grant for one command does not authorize reading GitHub or SSH credential
+files or bypassing a later denial.
+
 ## Local skills
 
 Read the applicable skill completely before starting work. These skills are
