@@ -37,8 +37,12 @@ BIN="$WATA_EMIT/wata-server_race"
 
 SELF_EXP="$WATA/tools/wata-selfcheck.expected.txt"
 SESS_EXP="$WATA/tools/wata-smoke.expected.txt"
-SELF_TX="$(mktemp)"; SESS_TX="$(mktemp)"; LOG="$(mktemp)"
-VOICE="$(mktemp)"; HDR="$(mktemp)"; DLV="$(mktemp)"
+SELF_TX="$(mktemp "${TMPDIR:-/tmp}/wata-selfcheck.XXXXXX")"
+SESS_TX="$(mktemp "${TMPDIR:-/tmp}/wata-session.XXXXXX")"
+LOG="$(mktemp "${TMPDIR:-/tmp}/wata-server.XXXXXX")"
+VOICE="$(mktemp "${TMPDIR:-/tmp}/wata-voice.XXXXXX")"
+HDR="$(mktemp "${TMPDIR:-/tmp}/wata-headers.XXXXXX")"
+DLV="$(mktemp "${TMPDIR:-/tmp}/wata-delivery.XXXXXX")"
 PID=""
 cleanup() { [ -n "$PID" ] && kill "$PID" 2>/dev/null || true; rm -f "$SELF_TX" "$SESS_TX" "$LOG" "$VOICE" "$HDR" "$DLV"; }
 trap cleanup EXIT

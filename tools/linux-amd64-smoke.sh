@@ -26,7 +26,7 @@ echo "linux-amd64-smoke: building wata-server via sgo…"
 ( cd "$WATA/wata-server" && "$SGO" build ) >/dev/null || { echo "linux-amd64-smoke: sgo build (wata-server) failed"; exit 1; }
 WATA_EMIT="$(emitdir wata-server)"               # from the module's emitname marker
 
-OUT="$(mktemp -d)"
+OUT="$(mktemp -d "${TMPDIR:-/tmp}/wata-amd64.XXXXXX")"
 BIN="$OUT/wata-server-linux-amd64"
 cleanup() { rm -rf "$OUT"; }
 trap cleanup EXIT
@@ -50,7 +50,7 @@ SELF_EXP="$WATA/tools/wata-selfcheck.expected.txt"
 # ---- (B0) NATIVE run-smoke IF the ci host IS itself linux/amd64 --------------
 if [ "$(uname -s)" = "Linux" ] && [ "$(uname -m)" = "x86_64" ]; then
   echo "linux-amd64-smoke: host IS linux/amd64 — running the cross-built binary natively…"
-  SELF_TX="$(mktemp)"
+  SELF_TX="$(mktemp "${TMPDIR:-/tmp}/wata-amd64-selfcheck.XXXXXX")"
   if "$BIN" selfcheck >"$SELF_TX" 2>/dev/null && diff "$SELF_TX" "$SELF_EXP" >/dev/null; then
     echo "linux-amd64-smoke: native linux/amd64 selfcheck transcript matches the pinned expectation — PASS (native-run)"
     echo "MODE=native-run"
@@ -71,7 +71,7 @@ done
 
 if [ -n "$RUNTIME" ]; then
   echo "linux-amd64-smoke: container runtime '$RUNTIME' is live — running the selfcheck in a linux/amd64 container…"
-  SELF_TX="$(mktemp)"
+  SELF_TX="$(mktemp "${TMPDIR:-/tmp}/wata-amd64-selfcheck.XXXXXX")"
   if "$RUNTIME" run --rm --platform linux/amd64 \
        -v "$BIN:/wata-server:ro" \
        alpine:3 /wata-server selfcheck >"$SELF_TX" 2>/dev/null; then

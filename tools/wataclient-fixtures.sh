@@ -34,7 +34,7 @@ mkdir -p "$FIXDIR"
 ( cd "$WATA/wata-server" && "$SGO" build ) >/dev/null
 
 . "$WATA/tools/emitdir.sh"                        # emit paths from the module markers
-TMP=$(mktemp -d); LOG="$TMP/server.log"
+TMP=$(mktemp -d "${TMPDIR:-/tmp}/wataclient-fixtures.XXXXXX"); LOG="$TMP/server.log"
 "$(emitdir wata-server)/$(binname wata-server)" ":$PORT" >"$LOG" 2>&1 &
 PID=$!
 trap 'kill $PID 2>/dev/null || true' EXIT

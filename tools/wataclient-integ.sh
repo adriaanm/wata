@@ -39,7 +39,7 @@ echo "integ: building -race client binary…"
 CLIENT="$FB_EMIT/wata-fb_race"
 SERVER="$WATA_EMIT/$(binname wata-server)"
 
-TMP=$(mktemp -d)
+TMP=$(mktemp -d "${TMPDIR:-/tmp}/wataclient-integ.XXXXXX")
 # The wifi-cmd scenario's fake device seam (plans 0020/0031): the client's
 # WifiCmd runs these instead of wpa_cli / the alpine wifi-join helper, and the
 # fake helper records what reached it (ssid via argv, PSK via stdin) for the

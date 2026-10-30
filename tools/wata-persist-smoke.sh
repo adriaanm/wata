@@ -49,7 +49,7 @@ echo "persist-smoke: building wata-server…"
 ( cd "$WATA/wata-server" && "$SGO" build ) >/dev/null || { echo "persist-smoke: sgo build (wata-server) failed"; exit 1; }
 [ -x "$BIN" ] || { echo "persist-smoke: $BIN missing"; exit 1; }
 
-TMP="$(mktemp -d)"
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/wata-persist.XXXXXX")"
 LOG="$TMP/wata.jsonl"
 PORT=$(( 20000 + (RANDOM % 20000) ))
 BASE="http://127.0.0.1:$PORT"

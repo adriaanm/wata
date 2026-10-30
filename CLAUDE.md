@@ -125,7 +125,10 @@ change must be a pin commit here.
 
 ```
 just            # every recipe this repo has
-just sync       # clone/checkout the pin, build the toolchain
+just sync       # clone/checkout the pin, build in the sandbox environment
+just sandbox just ci  # run any recipe with writable state and the configured JDK
+just sandbox-tests   # environment/argument/exit-status checks (also in ci)
+just build-fb-diagnostics  # all emitted-Go errors, without the usual cutoff
 just status     # what's present, does it match the pin
 just pin <sha>  # bump (then `just sync`)
 just build      # both apps;  also build-server, build-fb, server
@@ -138,6 +141,18 @@ just ide        # Metals BSP launch files (VS Code: open wata.code-workspace)
 than a bare `sgo`. Prerequisites: `go`, JDK, `sbt`, `git`. The pinned Go
 version is read out of the toolchain — emitted Go is a pinned-toolchain
 product, so a different `go` reformats it and byte-comparisons drift.
+
+`just sync` uses `tools/sandbox.py` automatically. For other commands use
+`just sandbox <command> [args...]`, such as `just sandbox just ci`. It follows
+sgola's sandbox recipe: `SGOLA_SBT_RUNTIME_DIR` selects the runtime socket
+root (default: UID-derived), and `SGOLA_SANDBOX_TMPDIR` selects temporary
+storage outside the checkout. Mutable sbt global/Ivy state stays under
+`.toolchain/sandbox`, with the shared sbt boot cache reused. `JAVA_HOME` wins;
+on macOS, Homebrew's OpenJDK is discovered when needed. Existing
+`JAVA_TOOL_OPTIONS` and `SBT_OPTS` are preserved, including proxy agents.
+Shell tests pass explicit temporary-file templates so they honor the selected
+temp directory on BSD as well as GNU systems. The wrapper does not escape or
+change sandbox policy, and command failures remain failures.
 
 **Run gates in the foreground.** A verification run (`just ci`, a suite
 rerun) is the thing a session exists to wait for — run it blocking, not

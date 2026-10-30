@@ -12,9 +12,14 @@ default:
 
 # ── Toolchain ─────────────────────────────────────────────────────────────────
 
-# clone/checkout the pinned sgola commit and build the toolchain
+# run a command with sandbox-writable sbt state and the configured JDK
+[positional-arguments]
+sandbox +command:
+    @python3 tools/sandbox.py "$@"
+
+# clone/checkout the pinned sgola commit and build in the sandbox environment
 sync:
-    tools/toolchain.py sync
+    @just sandbox tools/toolchain.py sync
 
 # what's present, and does it match the pin
 status:
@@ -49,6 +54,10 @@ build-server:
 build-fb:
     cd wata-fb && ../tools/sgo build
 
+# retry the device build with uncapped emitted-Go compiler diagnostics
+build-fb-diagnostics:
+    GOFLAGS="${GOFLAGS:-} -gcflags=-e" just sandbox just build-fb
+
 # build the terminal client / admin REPL
 build-tui:
     cd wata-tui && ../tools/sgo build
@@ -62,7 +71,11 @@ server PORT="8008":
 # Each script prints its own PASS; just stops at the first failure.
 #
 # the whole gate
-ci: smoke persist admin-smoke cmd-smoke push-smoke ptt-smoke fb-smoke wataui-tests client-tests apns-tests integ golden fb-ui-tests bindgen-tests facade-check mac-build-check amd64-smoke tunnel-smoke objc-spike callback-spike interp-spike
+ci: sandbox-tests smoke persist admin-smoke cmd-smoke push-smoke ptt-smoke fb-smoke wataui-tests client-tests apns-tests integ golden fb-ui-tests bindgen-tests facade-check mac-build-check amd64-smoke tunnel-smoke objc-spike callback-spike interp-spike
+
+# sandbox environment: writable state, JDK selection, instrumentation and exit status
+sandbox-tests:
+    python3 tools/sandbox-tests.py
 
 # homeserver: selfcheck, live Matrix session, long-poll concurrency, -race
 smoke:
