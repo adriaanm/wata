@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run a command with sandbox-writable sbt state and the real JDK on PATH.
+"""Run a command with sandbox-writable build caches and the real JDK on PATH.
 
 Follows sgola's `just sandbox` environment without changing sandbox policy.
 JAVA_TOOL_OPTIONS is preserved: the harness may use it for proxy instrumentation.
@@ -40,8 +40,10 @@ def build_env(root, source=None):
     tmp = Path(env.get("SGOLA_SANDBOX_TMPDIR", str(runtime / "tmp")))
     state = root / ".toolchain/sandbox"
     runtime.mkdir(parents=True, exist_ok=True, mode=0o700)
-    for directory in (tmp, state / "sbt", state / "ivy"):
+    for directory in (tmp, state / "sbt", state / "ivy", state / "zig"):
         directory.mkdir(parents=True, exist_ok=True)
+    # Cross-cgo must not depend on write access to the host's Zig cache.
+    env.setdefault("ZIG_GLOBAL_CACHE_DIR", str(state / "zig"))
     env["XDG_RUNTIME_DIR"] = str(runtime)
     env["TMPDIR"] = str(tmp)
     options = [

@@ -14,7 +14,6 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 WATA="$(pwd)"
-. "$WATA/tools/sgo-env.sh"                          # SGOLA_HOME (pinned clone by default), GOTOOLCHAIN, SGO
 # A RANDOM port per run (INTEG_PORT overrides): a fixed port collides with a
 # sibling checkout running this same harness — its per-scenario server bounces
 # turn into mid-scenario connection errors here (sync backoff, wait expiry),
@@ -28,6 +27,21 @@ SCENARIOS=(login-syncing both-sync voice-to-bob receipt-accepted receipt-roundtr
            dm-idempotent dm-stock-create backfill-paged backfill-cap
            offline-retry auth-rejected admin-rename outbox-restart client-handle
            group-room family-no-leave wifi-cmd receipt-both-played)
+
+# A misspelled filter must not become a green run with zero scenarios.
+if [ "$#" -gt 1 ]; then
+  echo "usage: wataclient-integ.sh [scenario]" >&2
+  exit 2
+fi
+if [ -n "$ONLY" ]; then
+  known=0
+  for s in "${SCENARIOS[@]}"; do [ "$s" = "$ONLY" ] && known=1; done
+  if [ "$known" -eq 0 ]; then
+    echo "integ: unknown scenario '$ONLY'" >&2
+    exit 2
+  fi
+fi
+. "$WATA/tools/sgo-env.sh"  # validate arguments before building any toolchain
 
 # ---- build -------------------------------------------------------------------
 ( cd "$WATA/wata-server" && "$SGO" build ) >/dev/null || { echo "integ: wata-server build failed"; exit 1; }

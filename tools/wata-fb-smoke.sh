@@ -13,6 +13,9 @@ cd "$(dirname "$0")/.."
 WATA="$(pwd)"
 . "$WATA/tools/sgo-env.sh"                          # SGOLA_HOME (pinned clone by default), GOTOOLCHAIN, SGO
 . "$WATA/tools/emitdir.sh"                        # emit paths from the module markers
+# BSD diff's /dev/fd process-substitution paths are denied in some sandboxes.
+REPORTS="$(mktemp -d "${TMPDIR:-/tmp}/wata-fb-reports.XXXXXX")"
+trap 'rm -rf "$REPORTS"' EXIT
 
 echo "-- wata-fb (1/2): native build + run (audio stub) --"
 ( cd "$WATA/wata-fb" && "$SGO" build ) >/dev/null || { echo "native wata-fb build failed"; exit 1; }
@@ -72,7 +75,8 @@ echo "   blit pipeline OK"
 echo "-- wata-fb (1d): startup chirp asset (oggforeign) --"
 CHIRP="$WATA/wata-fb/assets/chirp.ogg"
 [ -f "$CHIRP" ] || { echo "wata-fb: missing chirp asset $CHIRP"; exit 1; }
-if ! diff <("$FB_EMIT/$FB_BIN" oggforeign "$CHIRP") tools/fb-chirp.expected.txt; then
+"$FB_EMIT/$FB_BIN" oggforeign "$CHIRP" >"$REPORTS/chirp.txt"
+if ! diff "$REPORTS/chirp.txt" tools/fb-chirp.expected.txt; then
   echo "wata-fb: chirp asset report diverged from the pinned expected"
   exit 1
 fi
@@ -87,14 +91,16 @@ echo "   chirp asset OK (31 one-packet pages, reader sees them all)"
 echo "-- wata-fb (1e): the same chirp, foreign-paged (oggforeign) --"
 REPAGED="$WATA/wata-fb/assets/chirp-repaged.ogg"
 [ -f "$REPAGED" ] || { echo "wata-fb: missing repaged chirp $REPAGED"; exit 1; }
-if ! diff <("$FB_EMIT/$FB_BIN" oggforeign "$REPAGED") tools/fb-chirp-repaged.expected.txt; then
+"$FB_EMIT/$FB_BIN" oggforeign "$REPAGED" >"$REPORTS/repaged.txt"
+if ! diff "$REPORTS/repaged.txt" tools/fb-chirp-repaged.expected.txt; then
   echo "wata-fb: repaged chirp report diverged from the pinned expected"
   exit 1
 fi
 # the property: paging is invisible to the reader. Everything except the byte
 # count and the page count must match the one-packet-per-page report.
-if ! diff <(grep -v '^bytes \|^pages ' tools/fb-chirp-repaged.expected.txt) \
-          <(grep -v '^bytes \|^pages ' tools/fb-chirp.expected.txt); then
+grep -v '^bytes \|^pages ' tools/fb-chirp-repaged.expected.txt >"$REPORTS/repaged-packets.txt"
+grep -v '^bytes \|^pages ' tools/fb-chirp.expected.txt >"$REPORTS/chirp-packets.txt"
+if ! diff "$REPORTS/repaged-packets.txt" "$REPORTS/chirp-packets.txt"; then
   echo "wata-fb: repaging changed what the reader sees — a page is being read as a packet"
   exit 1
 fi

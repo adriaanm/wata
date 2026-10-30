@@ -146,8 +146,9 @@ product, so a different `go` reformats it and byte-comparisons drift.
 `just sandbox <command> [args...]`, such as `just sandbox just ci`. It follows
 sgola's sandbox recipe: `SGOLA_SBT_RUNTIME_DIR` selects the runtime socket
 root (default: UID-derived), and `SGOLA_SANDBOX_TMPDIR` selects temporary
-storage outside the checkout. Mutable sbt global/Ivy state stays under
-`.toolchain/sandbox`, with the shared sbt boot cache reused. `JAVA_HOME` wins;
+storage outside the checkout. Mutable sbt global/Ivy state and the default
+Zig global cache stay under `.toolchain/sandbox`, with the shared sbt boot
+cache reused. An explicit `ZIG_GLOBAL_CACHE_DIR` is preserved. `JAVA_HOME` wins;
 on macOS, Homebrew's OpenJDK is discovered when needed. Existing
 `JAVA_TOOL_OPTIONS` and `SBT_OPTS` are preserved, including proxy agents.
 Shell tests pass explicit temporary-file templates so they honor the selected

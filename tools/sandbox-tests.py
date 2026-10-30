@@ -42,6 +42,24 @@ class SandboxEnvironmentTests(unittest.TestCase):
         self.assertIn(f"-Dsbt.ivy.home={self.root / '.toolchain/sandbox/ivy'}", options)
         self.assertIn("-Dsbt.server.autostart=false", options)
 
+    def test_zig_cache_is_workspace_owned_and_override_survives(self):
+        env = sandbox.build_env(self.root, self.source)
+        self.assertEqual(env["ZIG_GLOBAL_CACHE_DIR"], str(self.root / ".toolchain/sandbox/zig"))
+        self.assertTrue(Path(env["ZIG_GLOBAL_CACHE_DIR"]).is_dir())
+        self.source["ZIG_GLOBAL_CACHE_DIR"] = str(self.root / "chosen-zig")
+        env = sandbox.build_env(self.root, self.source)
+        self.assertEqual(env["ZIG_GLOBAL_CACHE_DIR"], self.source["ZIG_GLOBAL_CACHE_DIR"])
+
+    def test_integration_filter_rejects_typos_and_extra_arguments(self):
+        script = Path(__file__).with_name("wataclient-integ.sh")
+        for args, message in ((["not-a-scenario"], "unknown scenario"),
+                              (["client-handle", "extra"], "usage:")):
+            result = subprocess.run(["bash", str(script), *args],
+                                    capture_output=True, text=True)
+            self.assertEqual(result.returncode, 2, result.stderr)
+            self.assertIn(message, result.stderr)
+            self.assertNotIn("ALL GREEN", result.stdout)
+
     def test_runtime_default_is_uid_based_not_generic_tmpdir(self):
         with patch.object(sandbox.os, "getuid", return_value=1234), \
                 patch.object(sandbox.Path, "mkdir"):

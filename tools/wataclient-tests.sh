@@ -60,6 +60,16 @@ WATA="$(pwd)"
 . "$WATA/tools/emitdir.sh"                        # emit paths from the module markers
 SRC="$WATA/wataclient/src/main/scala"
 
+# Use a real file: BSD diff reopens stdin/process substitutions through
+# /dev/fd, which is not available in every sandbox. Check producer exit too.
+ACTUAL="$(mktemp "${TMPDIR:-/tmp}/wataclient-actual.XXXXXX")" || exit 1
+trap 'rm -f "$ACTUAL"' EXIT
+oracle_matches() {
+  local expected=$1; shift
+  "$@" >"$ACTUAL" || return 1
+  diff "$ACTUAL" "$expected"
+}
+
 echo "== wataclient-tests: 1/9 portability tripwire (zero go.* in $SRC) =="
 # match a `go.` qualifier that is NOT part of `sgo.` (word-boundary before `go`).
 HITS=$(grep -rnE '(^|[^A-Za-z0-9_])go\.' "$SRC" || true)
@@ -75,7 +85,7 @@ echo "== wataclient-tests: 2/9 sync-engine unit oracle (wata-fb synctest) =="
 # build, so usually a no-op.
 ( cd "$WATA/wata-fb" && "$SGO" build ) >/dev/null || { echo "wataclient-tests FAIL: wata-fb build"; exit 1; }
 FB="$(emitdir wata-fb)/$(binname wata-fb)"
-if ! diff <("$FB" synctest) tools/wataclient-sync.expected.txt; then
+if ! oracle_matches tools/wataclient-sync.expected.txt "$FB" synctest; then
   echo "wataclient-tests FAIL: sync-engine unit oracle diverged from expected"
   exit 1
 fi
@@ -88,25 +98,25 @@ FIX="wataclient/test-fixtures"
 for f in alice__01-initial alice__02-incr alice__03-incr bob__01-initial; do
   [ -f "$FIX/$f.json" ] || { echo "wataclient-tests FAIL: missing fixture $FIX/$f.json"; exit 1; }
 done
-if ! diff <("$FB" syncfix \
+if ! oracle_matches tools/wataclient-fixtures.expected.txt "$FB" syncfix \
     "@alice:localhost=$FIX/alice__01-initial.json" \
     "@alice:localhost=$FIX/alice__02-incr.json" \
     "@alice:localhost=$FIX/alice__03-incr.json" \
-    "@bob:localhost=$FIX/bob__01-initial.json") tools/wataclient-fixtures.expected.txt; then
+    "@bob:localhost=$FIX/bob__01-initial.json"; then
   echo "wataclient-tests FAIL: fixture oracle diverged from expected"
   exit 1
 fi
 echo "   ok — live-server fixtures replay to the pinned events/state/snapshot"
 
 echo "== wataclient-tests: 4/9 Ogg/CRC byte oracle (wata-fb oggtest) =="
-if ! diff <("$FB" oggtest) tools/wataclient-ogg.expected.txt; then
+if ! oracle_matches tools/wataclient-ogg.expected.txt "$FB" oggtest; then
   echo "wataclient-tests FAIL: Ogg oracle diverged from the pinned expected"
   exit 1
 fi
 echo "   ok — OggOracle.report() byte-matches the pinned expected"
 
 echo "== wataclient-tests: 5/9 arrival-notification oracle (wata-fb notifytest) =="
-if ! diff <("$FB" notifytest) tools/wataclient-notify.expected.txt; then
+if ! oracle_matches tools/wataclient-notify.expected.txt "$FB" notifytest; then
   echo "wataclient-tests FAIL: notify oracle diverged from the pinned expected"
   exit 1
 fi
@@ -115,28 +125,28 @@ echo "   ok — NotifyOracle.report() byte-matches the pinned expected"
 echo "== wataclient-tests: 6/9 foreign-container fixture (wata-fb oggforeign) =="
 FOREIGN="$WATA/go-pkgs/audio/testdata/tui-foreign.ogg"
 [ -f "$FOREIGN" ] || { echo "wataclient-tests FAIL: missing pinned fixture $FOREIGN"; exit 1; }
-if ! diff <("$FB" oggforeign "$FOREIGN") tools/wataclient-foreign.expected.txt; then
+if ! oracle_matches tools/wataclient-foreign.expected.txt "$FB" oggforeign "$FOREIGN"; then
   echo "wataclient-tests FAIL: foreign-container report diverged from the pinned expected"
   exit 1
 fi
 echo "   ok — foreign fixture parses to the pinned packets/granule/EOS shape"
 
 echo "== wataclient-tests: 7/9 pending-one-shot oracle (wata-fb oneshottest) =="
-if ! diff <("$FB" oneshottest) tools/wataclient-oneshot.expected.txt; then
+if ! oracle_matches tools/wataclient-oneshot.expected.txt "$FB" oneshottest; then
   echo "wataclient-tests FAIL: one-shot oracle diverged from the pinned expected"
   exit 1
 fi
 echo "   ok — refused delete/favorite retried to exactly-once, in-order delivery"
 
 echo "== wataclient-tests: 8/9 txn-seed oracle (wata-fb txntest) =="
-if ! diff <("$FB" txntest) tools/wataclient-txn.expected.txt; then
+if ! oracle_matches tools/wataclient-txn.expected.txt "$FB" txntest; then
   echo "wataclient-tests FAIL: txn-seed oracle diverged from the pinned expected"
   exit 1
 fi
 echo "   ok — clock-seeded, monotonic txn ids across reconstruction"
 
 echo "== wataclient-tests: 9/9 woken-playback queue oracle (wata-fb playqtest) =="
-if ! diff <("$FB" playqtest) tools/wataclient-playq.expected.txt; then
+if ! oracle_matches tools/wataclient-playq.expected.txt "$FB" playqtest; then
   echo "wataclient-tests FAIL: playq oracle diverged from the pinned expected"
   exit 1
 fi

@@ -185,9 +185,13 @@ apns-tests:
 client-tests:
     bash tools/wataclient-tests.sh
 
-# client core: 14 live client-server scenarios, fresh server each
+# client core: all live client-server scenarios, fresh server each
 integ:
     bash tools/wataclient-integ.sh
+
+# rerun one named client/server integration scenario
+integ-scenario SCENARIO:
+    bash tools/wataclient-integ.sh "{{SCENARIO}}"
 
 # Apple bindings (plan 0026): the generator's unit tests, over the committed
 # clang-AST fixtures. No Xcode, no SDK, no device.

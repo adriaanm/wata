@@ -28,6 +28,9 @@ WATA="$(pwd)"
 . "$WATA/tools/sgo-env.sh"                        # SGOLA_HOME, GOTOOLCHAIN, SGO
 . "$WATA/tools/emitdir.sh"                        # emit paths from the module markers
 SRC="$WATA/wataui/src/main/scala"
+# Compare real files rather than sandbox-denied BSD diff /dev/fd paths.
+ACTUAL="$(mktemp "${TMPDIR:-/tmp}/wataui-actual.XXXXXX")" || exit 1
+trap 'rm -f "$ACTUAL"' EXIT
 
 echo "== wataui-tests: 1/4 portability tripwire (zero go.* in $SRC) =="
 # match a `go.` qualifier that is NOT part of `sgo.` (word-boundary before `go`).
@@ -55,7 +58,8 @@ if printf '%s\n' "$OUT" | grep -q 'ok=false'; then
   printf '%s\n' "$OUT" | grep -n 'ok=false'
   exit 1
 fi
-if ! diff <(printf '%s\n' "$OUT") tools/wataui-diff.expected.txt; then
+printf '%s\n' "$OUT" >"$ACTUAL" || exit 1
+if ! diff "$ACTUAL" tools/wataui-diff.expected.txt; then
   echo "wataui-tests FAIL: differ oracle diverged from the pinned expected"
   exit 1
 fi
@@ -63,7 +67,8 @@ echo "   ok — round trips hold and the edit scripts byte-match the pinned expe
 
 echo "== wataui-tests: 4/4 thread rules oracle (wata-fb ruletest) =="
 RULES="$("$FB" ruletest)" || { echo "wataui-tests FAIL: ruletest run"; exit 1; }
-if ! diff <(printf '%s\n' "$RULES") tools/wataui-rules.expected.txt; then
+printf '%s\n' "$RULES" >"$ACTUAL" || exit 1
+if ! diff "$ACTUAL" tools/wataui-rules.expected.txt; then
   echo "wataui-tests FAIL: thread rules oracle diverged from the pinned expected"
   exit 1
 fi
