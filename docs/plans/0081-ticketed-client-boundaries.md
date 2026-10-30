@@ -14,14 +14,20 @@ with marker comments that make removal mechanical when fixes arrive.
 
 First prove two bounded alternatives in an isolated consumer probe:
 
-- `IArray.from(Array.tabulate(...))` keeps indexed construction and publishes
-  a copied immutable array. It may add a small allocation/copy, but must keep
-  lengths, element order, callback order and values. Do not replace computed
-  results with fixtures or drop the original source witnesses from the report.
+- An explicitly indexed local Array loop followed by `IArray.from` publishes
+  a copied immutable array. For interface elements, copy the existing IArray
+  through `IArray.genericWrapArray(xs).toArray` before updating it: allocating
+  uninitialized interface slots is not lawful. The simpler Array.tabulate
+  spelling still hits native callback/view errors and is rejected. Keep
+  lengths, element order, callback order and values; accept a small extra copy,
+  not fixture-valued replacements or removal of original source witnesses.
 - A monomorphic immutable record holding a List can be the Atomic snapshot.
   Keep the original List value/order and the existing atomic load/store
   discipline; do not introduce casts, mutable unguarded state, or a rewritten
   queue algorithm. Only apply this to actual blocked storage boundaries.
+  Private adapters retain each existing cell's get/set API, so callers and
+  their ordering do not change. The independent probe passes int/empty and
+  interface arrays, callback order, copy isolation and List reset snapshots.
 
 Do not assume either spelling works: compile and run the probe before
 changing app code. If the small alternatives fail, stop that route rather
