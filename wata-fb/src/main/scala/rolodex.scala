@@ -117,24 +117,6 @@ import language.experimental.saferExceptions
  *  each role against this panel's strikes (`FbTypeRoles`), which is the one
  *  place that knows how big the panel is.
  */
-case class RoloCard(
-  // the conversation's identity — the differ's key, so a card that scrolled is
-  // recognised rather than rewritten
-  key: String,
-  name: String,
-  color: scala.Int,
-  // the one line of state under a full-bleed name
-  state: String,
-  unheard: scala.Int,
-  // 0 = nothing of ours is pending, 1 = still queued, 2 = it will never
-  // arrive. Only 2 draws a band (red, "not sent"); 1 rides the state line
-  // as a suffix (the louder state wins — outboxMark already picks it).
-  mark: scala.Int,
-  // how many sends are queued for this conversation — the state-line
-  // suffix's count while `mark == 1`.
-  sending: scala.Int
-)
-
 object Rolodex:
   /** how many rows the stack shows: the centre band and one neighbour each
    *  side. A property of the panel's shape — on 128 px of height, three
@@ -192,7 +174,7 @@ object Rolodex:
 
   /** the whole rolodex, as data. `cards` is the list in list order, `m` says
    *  where it is and how open it is, and `w`/`h` are the panel. */
-  def body(cards: List[RoloCard], count: scala.Int, m: Motion,
+  def body(cards: List[Present.CardData], count: scala.Int, m: Motion,
       w: scala.Int, h: scala.Int): View =
     val p = Motion.offset(m)
     val o = clamp01(Motion.openness(m))
@@ -205,7 +187,7 @@ object Rolodex:
     var i = lo
     while i <= hi do
       cardAt(cards, i) match
-        case c: Some[RoloCard] =>
+        case c: Some[Present.CardData] =>
           cardView(c.value, i, p, o, i == centre, w, h) match
             case v: Some[View] => acc = Keyed(c.value.key, v.value) :: acc
             case None          => ()
@@ -228,7 +210,7 @@ object Rolodex:
   /** one card, or None when it is entirely off the panel — culling here rather
    *  than letting the painter walk a view nobody can see keeps the tree the
    *  size of what actually shows (at rest it is a single card). */
-  def cardView(c: RoloCard, i: scala.Int, p: scala.Double, o: scala.Double,
+  def cardView(c: Present.CardData, i: scala.Int, p: scala.Double, o: scala.Double,
       isCentre: Boolean, w: scala.Int, h: scala.Int): Option[View] =
     val rh = rowH(h)
     // how much this card is QUIETED: zero for the centre one at any zoom, and
@@ -319,7 +301,7 @@ object Rolodex:
       // unheard band's mirror along the BOTTOM edge, red with "not sent" in
       // ink, same one-element degradation into a rule on a stack row. A
       // merely queued send draws NO band — it is the state line's suffix
-      // (`stateWithSending`). The label shares the count's fade and its box
+      // (`Present.stateWithSending`). The label shares the count's fade and its box
       // IS the band, for the same clipping rule.
       if c.mark == 2 then
         val obH = roundI(lerp((h / 6).toDouble, 3.0, o))
@@ -342,87 +324,18 @@ object Rolodex:
   def unheardText(n: scala.Int): String =
     if n == 1 then "1 unheard" else "" + n + " unheard"
 
-  def sendingText(n: scala.Int): String =
-    if n <= 1 then "1 sending" else "" + n + " sending"
-
   /** round-half-away-from-zero to a panel pixel. A card sliding past the top
    *  of the panel has a negative y, and truncation there would make it jitter
    *  by a pixel as it crosses zero. */
   def roundI(x: scala.Double): scala.Int =
     if x >= 0.0 then (x + 0.5).toInt else -(((-x) + 0.5).toInt)
 
-  // ---- from the snapshot ----------------------------------------------------
+  // ---- geometry's list access ----------------------------------------------
 
-  /** the cards this snapshot holds, in list order. Everything a card shows is
-   *  read here, so `body` is a pure function of plain values and a test can
-   *  hand it three cards without building a Matrix snapshot.
-   *
-   *  The colours are taken for the WHOLE roster at once (`Palette.forRoster`)
-   *  rather than one conversation at a time: eight hues and a per-id hash makes
-   *  two of five contacts the same colour about four times in five, and a card
-   *  that is not a distinguishable colour is a card that says nothing. */
-  def cards(snap: StateSnapshot, nowMs: Long, playingRoom: String,
-      unsent: List[String], undelivered: List[String]): List[RoloCard] =
-    var subs: List[String] = Nil
-    var cs = snap.conversations
-    var g0 = true
-    while g0 do
-      cs match
-        case c :: t =>
-          subs = Palette.subjectOf(c.convType, c.hasContact,
-            c.contact.user.id, c.roomId) :: subs
-          cs = t
-        case Nil => g0 = false
-    var cols = Palette.forRoster(ListOps.reverse(subs))
-    var acc: List[RoloCard] = Nil
-    var cur = snap.conversations
-    var going = true
-    while going do
-      cur match
-        case c :: t =>
-          cols match
-            case col :: ct =>
-              acc = cardOf(snap, c, col, nowMs, playingRoom, unsent, undelivered) :: acc
-              cols = ct
-            case Nil => ()
-          cur = t
-        case Nil => going = false
-    ListOps.reverse(acc)
-
-  def cardOf(snap: StateSnapshot, conv: Conversation, color: scala.Int,
-      nowMs: Long, playingRoom: String, unsent: List[String],
-      undelivered: List[String]): RoloCard =
-    var name = WataLogic.convName(snap, conv)
-    if name == "" || name == "?" then name = "Chat"
-    val mark = WataLogic.outboxMark(unsent, undelivered, conv)
-    val snd = WataLogic.outboxSending(unsent, conv)
-    RoloCard(WataLogic.convKey(conv), name, color,
-      stateWithSending(stateOf(conv, nowMs, playingRoom), mark, snd),
-      conv.unplayedCount, mark, snd)
-
-  /** the queued-send suffix on the state line (the hybrid ruling): "just
-   *  now - 1 sending" while sends are queued and nothing louder applies —
-   *  the red "not sent" band outranks, and then the line stays plain. The
-   *  separator is " - " because the strikes cover printable ASCII only
-   *  (0x20..0x7E — no middot). */
-  def stateWithSending(base: String, mark: scala.Int, sending: scala.Int): String =
-    if mark == 1 && sending > 0 then base + " - " + sendingText(sending)
-    else base
-
-  /** the one line under a full-bleed name: what this conversation is doing, or
-   *  when it last said anything. The message list is newest-first. */
-  def stateOf(conv: Conversation, nowMs: Long, playingRoom: String): String =
-    if playingRoom != "" && playingRoom == conv.roomId then "playing"
-    else conv.messages match
-      case h :: _ =>
-        val a = WataLogic.ageStr(nowMs, h.timestamp)
-        if a == "now" then "just now" else a + " ago"
-      case Nil => "no messages"
-
-  def cardAt(cs: List[RoloCard], i: scala.Int): Option[RoloCard] =
+  def cardAt(cs: List[Present.CardData], i: scala.Int): Option[Present.CardData] =
     var cur = cs
     var j = 0
-    var out: Option[RoloCard] = None
+    var out: Option[Present.CardData] = None
     var going = true
     while going do
       cur match
@@ -436,7 +349,7 @@ object Rolodex:
         case Nil => going = false
     out
 
-  def lenCards(cs: List[RoloCard]): scala.Int =
+  def lenCards(cs: List[Present.CardData]): scala.Int =
     var n = 0
     var cur = cs
     var going = true

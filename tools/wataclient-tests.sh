@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# The wataclient library gate — nine checks over the portable client core.
+# The wataclient library gate — ten checks over the portable client core.
 #
 #   1. PORTABILITY TRIPWIRE: wataclient sources must have ZERO `go.*`
 #      references. The core is portable by construction: it reaches hardware,
 #      the network, and the clock only through the HttpDo/Clock
 #      capability traits its consumer implements.
-#   2. SYNC-ENGINE UNIT ORACLE: `wata-fb synctest` runs the 18 sync-engine
+#   2. SYNC-ENGINE UNIT ORACLE: `wata-fb synctest` runs the 19 sync-engine
 #      scenarios; byte-diffed against tools/wataclient-sync.expected.txt.
 #   3. SYNC-ENGINE FIXTURE ORACLE: `wata-fb syncfix` replays the checked-in
 #      /sync fixtures (captured from a live wata-server by
@@ -52,6 +52,12 @@
 #      phone; the scheduling it got wrong on hardware is pure, and is gated
 #      here.
 #
+#  10. PRESENTATION ORACLE: `wata-fb presenttest` pins shared card and row
+#      facts over snapshot fixtures: names/keys, roster colours, outbox counts,
+#      delivery, collapsed/exact/scrub stamps and playback/favourite state.
+#      Initial expectations were compared field-by-field with the independent
+#      pre-extraction framebuffer builders (plan 0082).
+#
 #   tools/wataclient-tests.sh
 set -uo pipefail
 cd "$(dirname "$0")/.."
@@ -70,7 +76,7 @@ oracle_matches() {
   diff "$ACTUAL" "$expected"
 }
 
-echo "== wataclient-tests: 1/9 portability tripwire (zero go.* in $SRC) =="
+echo "== wataclient-tests: 1/10 portability tripwire (zero go.* in $SRC) =="
 # match a `go.` qualifier that is NOT part of `sgo.` (word-boundary before `go`).
 HITS=$(grep -rnE '(^|[^A-Za-z0-9_])go\.' "$SRC" || true)
 if [ -n "$HITS" ]; then
@@ -80,7 +86,7 @@ if [ -n "$HITS" ]; then
 fi
 echo "   ok — no go.* references"
 
-echo "== wataclient-tests: 2/9 sync-engine unit oracle (wata-fb synctest) =="
+echo "== wataclient-tests: 2/10 sync-engine unit oracle (wata-fb synctest) =="
 # The driver is wata-fb itself (it links core+json+wataclient). Hash-gated
 # build, so usually a no-op.
 ( cd "$WATA/wata-fb" && "$SGO" build ) >/dev/null || { echo "wataclient-tests FAIL: wata-fb build"; exit 1; }
@@ -91,7 +97,7 @@ if ! oracle_matches tools/wataclient-sync.expected.txt "$FB" synctest; then
 fi
 echo "   ok — 19 sync-engine scenarios byte-match the pinned expectations"
 
-echo "== wataclient-tests: 3/9 sync-engine fixture oracle (wata-fb syncfix) =="
+echo "== wataclient-tests: 3/10 sync-engine fixture oracle (wata-fb syncfix) =="
 # FIX stays repo-RELATIVE: the fixture paths echo into the oracle transcript
 # (the pinned expectation), so the spelling is part of the byte contract.
 FIX="wataclient/test-fixtures"
@@ -108,21 +114,21 @@ if ! oracle_matches tools/wataclient-fixtures.expected.txt "$FB" syncfix \
 fi
 echo "   ok — live-server fixtures replay to the pinned events/state/snapshot"
 
-echo "== wataclient-tests: 4/9 Ogg/CRC byte oracle (wata-fb oggtest) =="
+echo "== wataclient-tests: 4/10 Ogg/CRC byte oracle (wata-fb oggtest) =="
 if ! oracle_matches tools/wataclient-ogg.expected.txt "$FB" oggtest; then
   echo "wataclient-tests FAIL: Ogg oracle diverged from the pinned expected"
   exit 1
 fi
 echo "   ok — OggOracle.report() byte-matches the pinned expected"
 
-echo "== wataclient-tests: 5/9 arrival-notification oracle (wata-fb notifytest) =="
+echo "== wataclient-tests: 5/10 arrival-notification oracle (wata-fb notifytest) =="
 if ! oracle_matches tools/wataclient-notify.expected.txt "$FB" notifytest; then
   echo "wataclient-tests FAIL: notify oracle diverged from the pinned expected"
   exit 1
 fi
 echo "   ok — NotifyOracle.report() byte-matches the pinned expected"
 
-echo "== wataclient-tests: 6/9 foreign-container fixture (wata-fb oggforeign) =="
+echo "== wataclient-tests: 6/10 foreign-container fixture (wata-fb oggforeign) =="
 FOREIGN="$WATA/go-pkgs/audio/testdata/tui-foreign.ogg"
 [ -f "$FOREIGN" ] || { echo "wataclient-tests FAIL: missing pinned fixture $FOREIGN"; exit 1; }
 if ! oracle_matches tools/wataclient-foreign.expected.txt "$FB" oggforeign "$FOREIGN"; then
@@ -131,25 +137,32 @@ if ! oracle_matches tools/wataclient-foreign.expected.txt "$FB" oggforeign "$FOR
 fi
 echo "   ok — foreign fixture parses to the pinned packets/granule/EOS shape"
 
-echo "== wataclient-tests: 7/9 pending-one-shot oracle (wata-fb oneshottest) =="
+echo "== wataclient-tests: 7/10 pending-one-shot oracle (wata-fb oneshottest) =="
 if ! oracle_matches tools/wataclient-oneshot.expected.txt "$FB" oneshottest; then
   echo "wataclient-tests FAIL: one-shot oracle diverged from the pinned expected"
   exit 1
 fi
 echo "   ok — refused delete/favorite retried to exactly-once, in-order delivery"
 
-echo "== wataclient-tests: 8/9 txn-seed oracle (wata-fb txntest) =="
+echo "== wataclient-tests: 8/10 txn-seed oracle (wata-fb txntest) =="
 if ! oracle_matches tools/wataclient-txn.expected.txt "$FB" txntest; then
   echo "wataclient-tests FAIL: txn-seed oracle diverged from the pinned expected"
   exit 1
 fi
 echo "   ok — clock-seeded, monotonic txn ids across reconstruction"
 
-echo "== wataclient-tests: 9/9 woken-playback queue oracle (wata-fb playqtest) =="
+echo "== wataclient-tests: 9/10 woken-playback queue oracle (wata-fb playqtest) =="
 if ! oracle_matches tools/wataclient-playq.expected.txt "$FB" playqtest; then
   echo "wataclient-tests FAIL: playq oracle diverged from the pinned expected"
   exit 1
 fi
 echo "   ok — a burst of four drains in order; only the head ages; no false 'played'"
 
-echo "wataclient-tests: PASS (tripwire + sync unit/fixture + ogg + notify + foreign-container + one-shot + txn-seed + playq oracles)"
+echo "== wataclient-tests: 10/10 shared presentation oracle (wata-fb presenttest) =="
+if ! oracle_matches tools/wataclient-present.expected.txt "$FB" presenttest; then
+  echo "wataclient-tests FAIL: presentation facts diverged from the pinned expected"
+  exit 1
+fi
+echo "   ok — shared card/row facts match the pinned snapshot contract"
+
+echo "wataclient-tests: PASS (tripwire + sync unit/fixture + ogg + notify + foreign-container + one-shot + txn-seed + playq + presentation oracles)"

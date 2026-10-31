@@ -367,9 +367,11 @@ cannot cross a `def` boundary.
 
 ## The thread rules (plan 0078)
 
-Two pure presentation rules live here because every client's drawn
-thread shares them, and neither knows anything about a view tree, a
-clock or a backend — "now" is always passed in.
+The stamp and delivery vocabulary lives in `wataclient`, beside the shared
+`Present` card/row builders, not in this view-algebra module. It is consumed
+by drawn and native clients alike. Neither rule knows about a view tree, a
+clock or a backend — "now" is always passed in. `wataui` still depends only
+on the prelude; these rules do not create a dependency on the client core.
 
 - **`stamps.scala` — the stamp back-off.** `Stamps.label(nowMs, ts)`
   spells a message's age with precision that decays with distance:

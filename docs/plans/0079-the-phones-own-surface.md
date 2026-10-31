@@ -1,6 +1,6 @@
 # 0079 — the phone's own surface
 
-status: proposed
+status: accepted
 
 ## The problem
 
@@ -141,6 +141,23 @@ seam, the config, the enrolment flow), it symlinks it exactly as wata-mac does.
   eyes in the simulator: this plan's whole point is how it feels.
 - **The wire legs do not move**: `ios-enroll-smoke`, `ios-push-smoke`,
   `ios-interptest` stay green throughout.
+
+## Implementation state
+
+Plan 0082 completes the shared-data slice: `Present.CardData`/`RowData`
+feed the framebuffer geometry, duplicate builders are removed, and the
+presentation oracle is part of `client-tests`. Independent legacy/shared
+reports match. An isolated commit tree passes server/framebuffer/terminal
+builds, client/UI-library checks, Mac compilation, all 32 framebuffer UI
+scenarios, the unchanged golden and native/ARM cross-build smoke on the
+unchanged committed compiler pin in its supported cold-frontend mode.
+Plan 0082 records that mode's bootstrap limitation and the separate
+provisional-toolchain checks; this is not a clean upstream fix or repin.
+
+The expanded generated UIKit bindings are present. The native contacts screen,
+its Sgola facade, hierarchy/tap/Dynamic Type probes and Apple runtime gates
+remain to implement and verify. iOS still uses its retained screen copies;
+no phone screen is claimed migrated by the handset's green data gates.
 
 ## Out of scope
 

@@ -81,6 +81,11 @@ object Palette:
    *  makes. */
   val INK = 0x0000
 
+  /** the colour of MY OWN messages: white, and deliberately not a roster hue.
+   *  A card is somebody else; the roster rotation answers "who", so handing
+   *  "me" a slot in it would make me look like a contact. */
+  val MINE = 0xffff
+
   /** the `i`th hue, wrapped. RGB565 literals with their 8-bit source alongside,
    *  because a 565 word is unreadable and the next person to re-tune these on a
    *  real panel needs the numbers they will actually edit. */

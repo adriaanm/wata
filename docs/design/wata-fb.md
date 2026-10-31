@@ -666,7 +666,7 @@ Two row marks say what the client is doing with the user's own audio
   pending rings — and an UNDELIVERABLE drop that lands while the
   conversation is open shows as a red-disc row until the ack clears
   the marker. Delivery state on a real own row is the two dots
-  (`Delivery` in wataui), which replaced plan 0051's adjacent check
+  (`Delivery` in wataclient), which replaced plan 0051's adjacent check
   glyphs.
 - **Playback feedback is the playing row's stamp**: the centre row's
   stamp becomes the exact wall-clock time in yellow from the instant OK
@@ -1183,6 +1183,12 @@ item ("dot2 input bus undiscovered").
 
 ### The rolodex (plan 0077 stage 3, `rolodex.scala`)
 
+`Present.cards` in wataclient builds the `Present.CardData` list from the
+snapshot and explicit time/playback/outbox inputs. `Rolodex.body` owns only
+its drawing and motion geometry; naming, roster colours, state and outbox
+rules are shared client facts, gated by `just client-tests`' presentation
+oracle (plan 0082).
+
 The contact screen is plan 0070's ROLODEX. At rest the panel is ONE
 CONTACT, full bleed, in that person's own colour (`Palette.forRoster` —
 the whole roster at once, so no two cards collide): the name at the
@@ -1297,10 +1303,10 @@ spring); the pump around it:
 The conversation is the rolodex's language applied to messages: each
 voice message is a horizontal BAR, not a text row. `thread.scala` is
 shared verbatim with wata-mac (a symlink, like `rolodex.scala`), split
-the same way: `Thread.rows(snap, conv, selfId, nowMs, playingId,
-unsent, undelivered)` reads the snapshot once into a `List[ThreadRow]`
-— plain data, so `WATCH-DRAWN-THREAD` becomes a geometry file — and
-`Thread.body(rows, count, motion, w, h, chip)` is pure geometry from
+the same way: wataclient's `Present.rows(snap, conv, selfId, nowMs,
+playingId, unsent, undelivered)` reads the snapshot once into a
+`List[Present.RowData]` — plain data, shared independently of any surface —
+and `Thread.body(rows, count, motion, w, h, chip)` is pure geometry from
 that list plus a `Motion` (and the scrub chip's text, "" = hidden).
 
 - **Six ~21 px rows** (`VISIBLE = 6`, `rowH = h/6`), the centre band at
@@ -1330,7 +1336,7 @@ that list plus a `Motion` (and the scrub chip's text, "" = hidden).
   The centre is marked by the two nubs at the panel edges and the
   full-strength stamp (`QUIET_STAMP_ALPHA = 150` off-centre), never by
   dimming neighbours.
-- **Delivery dots** (`Delivery` in wataui) sit in own rows' right
+- **Delivery dots** (`Delivery` in wataclient) sit in own rows' right
   gutter — two colour-coded circles STACKED VERTICALLY (owner rulings
   2026-08-27, overriding plan 0070's squares: circles stand apart from
   the bar rectangles better, each dot keeping the squares' 5 px
@@ -1348,11 +1354,11 @@ that list plus a `Motion` (and the scrub chip's text, "" = hidden).
   played by the peer = green + green, refused = one RED disc replacing
   the pair, centred in the row. Queued sends and a
   fresh UNDELIVERABLE drop appear as synthetic head rows
-  (`Thread.synthCount`) built from the `EvOutbox` lists `FrameCtx`
+  (`Present.synthCount`) built from the `EvOutbox` lists `FrameCtx`
   already carries; a queued row draws at `MIN_W` (entry durations are
   not plumbed to the UI — WATA-TODO).
 - **The stamp column** carries `Stamps.label` (the back-off rule in
-  wataui, collapsed by `Stamps.collapse` so a burst carries one stamp);
+  wataclient, collapsed by `Stamps.collapse` so a burst carries one stamp);
   the playing row's stamp is `Stamps.exact` — hh:mm — in yellow, which
   is also the play feedback (see "Outbox marks" above). A favourite
   star renders past the bar's outer end (render only).
@@ -1865,8 +1871,8 @@ scope for this repo area (read-only). `wata-fb` supplies:
 Received messages become UI state purely through the snapshot: the
 sync loop (inside `wataclient`) updates server state and publishes a
 new `StateSnapshot`; the UI loop picks it up next frame and the
-applet bodies (`WataLogic.bodyContacts`'s rolodex via `Rolodex.cards`,
-`bodyConversation`'s `Thread.rows`/`Thread.body`) build their views from
+applet bodies (`WataLogic.bodyContacts`'s rolodex via `Present.cards`,
+`bodyConversation`'s `Present.rows`/`Thread.body`) build their views from
 it directly — there is no separate "apply message" step in this module.
 
 The thread renders the snapshot's list as it comes, and that list is
@@ -2471,9 +2477,9 @@ deleting `WATA_IROH_CONFIG` from `start.sh`.
 | `selftest.scala` | 112 | `--selftest` driver: spawns the production audio thread and drives it through its real command mailbox for an echo test and a tone-playback test. |
 | `shell.scala` | 214 | `ShellState`, the active-applet index, status-line coloring, and input routing/dispatch between applets (PTT-always-to-wata, dot-buttons switch applets, red-in-snake goes back to wata, everything else goes to the active applet; the snake is also the one applet ticked only while active). |
 | `snake.scala` | 275 | The snake applet, ported from the Zig client's `applets/snake.zig`: packed-cell body, deterministic minstd food PRNG, tick/step game logic, and rendering; frame counts for its uitest scenario are designed with `tools/snake-frames.py`, an exact Python mirror. |
-| `applets.scala` | 2465 | The `wata` and `settings` applets: their state records, wither-style update functions, input handling, and their `wataui` bodies (both applets are pure view functions painted by `FbPaint`); also the `Applet` interface, the shared `FrameCtx` per-frame context record, and the shared motion pumps (`stepMotions`). |
-| `rolodex.scala` | 427 | The contact rolodex's geometry (plan 0077): cards, the open stack, the DISPLAY fit-down ladder — shared verbatim with wata-mac via a symlink. See "The rolodex". |
-| `thread.scala` | 394 | The drawn thread (plan 0078): `ThreadRow`, `Thread.rows` (snapshot -> data, incl. the synthetic outbox rows) and `Thread.body` (pure geometry: bars, ink, caps, delivery dots, stamps, nubs) — shared verbatim with wata-mac via a symlink. See "The drawn thread". |
+| `applets.scala` | 2381 | The `wata` and `settings` applets: their state records, wither-style update functions, input handling, and their `wataui` bodies (both applets are pure view functions painted by `FbPaint`); also the `Applet` interface, the shared `FrameCtx` per-frame context record, and the shared motion pumps (`stepMotions`). |
+| `rolodex.scala` | 362 | The contact rolodex's geometry over shared `Present.CardData`: cards, the open stack, the DISPLAY fit-down ladder — shared verbatim with wata-mac via a symlink. See "The rolodex". |
+| `thread.scala` | 307 | The drawn thread's geometry over shared `Present.RowData`: bars, ink, caps, delivery dots, stamps, nubs and list access — shared verbatim with wata-mac via a symlink. See "The drawn thread". |
 | `netstatus.scala` | 176 | The connectivity element's computed state (`NetState` = pipe + health + blink phase): the cached ~5s interface read, the `ConnectionState` mapping, the reconnecting animation's phase, and what the header draws for each combination — read by both the header indicator and the 1px status line. |
 | `diag.scala` | 371 | The settings applet's device rows (`Diag`): the wlan0/ppp0/signal/uptime/memory reads, the ping+DNS net test and the goroutine that runs it off the frame loop, the wifi and cellular-data toggles, and the poweroff / reboot-bootloader / reboot-edl commands, all mirroring system-menu's sources and command lines; `onDevice()` (the lcd-bl sysfs probe) gates every read and every command. |
 | `netexec.scala` | 73 | The `go.exec` facade over `os/exec` (`Command` at one, two and three arities, `Run`, `Output`, and the `Stdin` field as a pre-run setter) and the `go.netif` facade over `net` — what `Diag` and `WifiCmd` run their command lines through. |

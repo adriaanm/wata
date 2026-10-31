@@ -1,0 +1,107 @@
+== queued/refused/playing ==
+  card key="!family" name="Moors" color=2047 state="playing - 1 sending" unheard=3 mark=1 sending=1
+  card key="!bob" name="Bob" color=48319 state="no messages" unheard=0 mark=2 sending=3
+  card key="@carol:test" name="Carol" color=64538 state="no messages - 1 sending" unheard=0 mark=1 sending=1
+  card key="!kids" name="Kids" color=30175 state="2h ago - 1 sending" unheard=1 mark=1 sending=1
+  card key="!unknown" name="Chat" color=28333 state="no messages" unheard=0 mark=0 sending=0
+  card key="!blank" name="Chat" color=54770 state="no messages" unheard=0 mark=0 sending=0
+  thread key="!family" synthetic=1
+    row queued-0 ms=0 own=true color=65535 unheard=false delivery=1/queued stamp="" exact="" scrub="" playing=false favorite=false
+    row $future ms=1000 own=false color=48319 unheard=true delivery=0/none stamp="now" exact="now" scrub="12:01" playing=true favorite=false
+    row $new ms=2000 own=false color=48319 unheard=true delivery=0/none stamp="" exact="11:59" scrub="11:59" playing=false favorite=true
+    row $mine ms=3500 own=true color=65535 unheard=false delivery=2/server stamp="" exact="11:59" scrub="11:59" playing=false favorite=false
+    row $heard ms=4000 own=false color=64538 unheard=false delivery=0/none stamp="1m" exact="11:59" scrub="11:59" playing=false favorite=false
+    row $peer ms=5000 own=true color=65535 unheard=false delivery=3/played stamp="2m" exact="11:58" scrub="11:58" playing=false favorite=true
+    row $left ms=6000 own=false color=64395 unheard=true delivery=0/none stamp="Sat" exact="12:00" scrub="12:00 1d" playing=false favorite=false
+    row $old ms=7000 own=false color=48319 unheard=false delivery=0/none stamp="3 Jan" exact="12:00" scrub="12:00 8d" playing=false favorite=false
+  thread key="!bob" synthetic=4
+    row queued-0 ms=0 own=true color=65535 unheard=false delivery=1/queued stamp="" exact="" scrub="" playing=false favorite=false
+    row queued-1 ms=0 own=true color=65535 unheard=false delivery=1/queued stamp="" exact="" scrub="" playing=false favorite=false
+    row queued-2 ms=0 own=true color=65535 unheard=false delivery=1/queued stamp="" exact="" scrub="" playing=false favorite=false
+    row refused ms=0 own=true color=65535 unheard=false delivery=4/refused stamp="" exact="" scrub="" playing=false favorite=false
+  thread key="@carol:test" synthetic=1
+    row queued-0 ms=0 own=true color=65535 unheard=false delivery=1/queued stamp="" exact="" scrub="" playing=false favorite=false
+  thread key="!kids" synthetic=1
+    row queued-0 ms=0 own=true color=65535 unheard=false delivery=1/queued stamp="" exact="" scrub="" playing=false favorite=false
+    row $group ms=8000 own=false color=48319 unheard=true delivery=0/none stamp="2h" exact="10:00" scrub="10:00" playing=false favorite=false
+  thread key="!unknown" synthetic=0
+  thread key="!blank" synthetic=0
+== settled ==
+  card key="!family" name="Moors" color=2047 state="just now" unheard=3 mark=0 sending=0
+  card key="!bob" name="Bob" color=48319 state="no messages" unheard=0 mark=0 sending=0
+  card key="@carol:test" name="Carol" color=64538 state="no messages" unheard=0 mark=0 sending=0
+  card key="!kids" name="Kids" color=30175 state="2h ago" unheard=1 mark=0 sending=0
+  card key="!unknown" name="Chat" color=28333 state="no messages" unheard=0 mark=0 sending=0
+  card key="!blank" name="Chat" color=54770 state="no messages" unheard=0 mark=0 sending=0
+  thread key="!family" synthetic=0
+    row $future ms=1000 own=false color=48319 unheard=true delivery=0/none stamp="now" exact="now" scrub="12:01" playing=false favorite=false
+    row $new ms=2000 own=false color=48319 unheard=true delivery=0/none stamp="" exact="11:59" scrub="11:59" playing=false favorite=true
+    row $mine ms=3500 own=true color=65535 unheard=false delivery=2/server stamp="" exact="11:59" scrub="11:59" playing=false favorite=false
+    row $heard ms=4000 own=false color=64538 unheard=false delivery=0/none stamp="1m" exact="11:59" scrub="11:59" playing=false favorite=false
+    row $peer ms=5000 own=true color=65535 unheard=false delivery=3/played stamp="2m" exact="11:58" scrub="11:58" playing=false favorite=true
+    row $left ms=6000 own=false color=64395 unheard=true delivery=0/none stamp="Sat" exact="12:00" scrub="12:00 1d" playing=false favorite=false
+    row $old ms=7000 own=false color=48319 unheard=false delivery=0/none stamp="3 Jan" exact="12:00" scrub="12:00 8d" playing=false favorite=false
+  thread key="!bob" synthetic=0
+  thread key="@carol:test" synthetic=0
+  thread key="!kids" synthetic=0
+    row $group ms=8000 own=false color=48319 unheard=true delivery=0/none stamp="2h" exact="10:00" scrub="10:00" playing=false favorite=false
+  thread key="!unknown" synthetic=0
+  thread key="!blank" synthetic=0
+== reordered roster ==
+  card key="!blank" name="Chat" color=54770 state="no messages" unheard=0 mark=0 sending=0
+  card key="!unknown" name="Chat" color=28333 state="no messages" unheard=0 mark=0 sending=0
+  card key="!kids" name="Kids" color=30175 state="2h ago" unheard=1 mark=0 sending=0
+  card key="@carol:test" name="Carol" color=64538 state="no messages" unheard=0 mark=0 sending=0
+  card key="!bob" name="Bob" color=48319 state="no messages" unheard=0 mark=0 sending=0
+  card key="!family" name="Moors" color=2047 state="just now" unheard=3 mark=0 sending=0
+  thread key="!blank" synthetic=0
+  thread key="!unknown" synthetic=0
+  thread key="!kids" synthetic=0
+    row $group ms=8000 own=false color=48319 unheard=true delivery=0/none stamp="2h" exact="10:00" scrub="10:00" playing=false favorite=false
+  thread key="@carol:test" synthetic=0
+  thread key="!bob" synthetic=0
+  thread key="!family" synthetic=0
+    row $future ms=1000 own=false color=48319 unheard=true delivery=0/none stamp="now" exact="now" scrub="12:01" playing=false favorite=false
+    row $new ms=2000 own=false color=48319 unheard=true delivery=0/none stamp="" exact="11:59" scrub="11:59" playing=false favorite=true
+    row $mine ms=3500 own=true color=65535 unheard=false delivery=2/server stamp="" exact="11:59" scrub="11:59" playing=false favorite=false
+    row $heard ms=4000 own=false color=64538 unheard=false delivery=0/none stamp="1m" exact="11:59" scrub="11:59" playing=false favorite=false
+    row $peer ms=5000 own=true color=65535 unheard=false delivery=3/played stamp="2m" exact="11:58" scrub="11:58" playing=true favorite=true
+    row $left ms=6000 own=false color=64395 unheard=true delivery=0/none stamp="Sat" exact="12:00" scrub="12:00 1d" playing=false favorite=false
+    row $old ms=7000 own=false color=48319 unheard=false delivery=0/none stamp="3 Jan" exact="12:00" scrub="12:00 8d" playing=false favorite=false
+== fallback names/keys ==
+  card key="!family" name="Family" color=2047 state="no messages" unheard=0 mark=0 sending=0
+  card key="@quiet:test" name="Chat" color=64395 state="no messages" unheard=0 mark=0 sending=0
+  card key="!question" name="Chat" color=63273 state="no messages" unheard=0 mark=0 sending=0
+  card key="" name="Chat" color=2047 state="no messages" unheard=0 mark=0 sending=0
+  thread key="!family" synthetic=0
+  thread key="@quiet:test" synthetic=0
+  thread key="!question" synthetic=0
+  thread key="" synthetic=0
+== unknown self ==
+  card key="!anonymous" name="Anonymous" color=64395 state="just now" unheard=1 mark=0 sending=0
+  thread key="!anonymous" synthetic=0
+    row $anonymous ms=9000 own=false color=54770 unheard=true delivery=0/none stamp="now" exact="12:00" scrub="12:00" playing=false favorite=false
+== empty ==
+== refused prefix and timeline ==
+  card key="!prefix" name="Bob" color=30175 state="1m ago" unheard=0 mark=2 sending=3
+  thread key="!prefix" synthetic=4
+    row queued-0 ms=0 own=true color=65535 unheard=false delivery=1/queued stamp="" exact="" scrub="" playing=false favorite=false
+    row queued-1 ms=0 own=true color=65535 unheard=false delivery=1/queued stamp="" exact="" scrub="" playing=false favorite=false
+    row queued-2 ms=0 own=true color=65535 unheard=false delivery=1/queued stamp="" exact="" scrub="" playing=false favorite=false
+    row refused ms=0 own=true color=65535 unheard=false delivery=4/refused stamp="" exact="" scrub="" playing=false favorite=false
+    row $prefix ms=900 own=true color=65535 unheard=false delivery=2/server stamp="1m" exact="11:59" scrub="11:59" playing=false favorite=false
+== refused only ==
+  card key="!prefix" name="Bob" color=30175 state="1m ago" unheard=0 mark=2 sending=0
+  thread key="!prefix" synthetic=1
+    row refused ms=0 own=true color=65535 unheard=false delivery=4/refused stamp="" exact="" scrub="" playing=false favorite=false
+    row $prefix ms=900 own=true color=65535 unheard=false delivery=2/server stamp="1m" exact="11:59" scrub="11:59" playing=false favorite=false
+== age boundaries ==
+  age=-1 => now
+  age=0 => now
+  age=59999 => now
+  age=60000 => 1m
+  age=3599999 => 59m
+  age=3600000 => 1h
+  age=86399999 => 23h
+  age=86400000 => 1d
+  age=8640000000 => 99d

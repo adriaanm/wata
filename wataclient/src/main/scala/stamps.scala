@@ -28,7 +28,7 @@
  *
  *  Shared vocabulary, not fb code: `label` is one row's stamp from `(now,
  *  ts)`, `collapse` blanks the repeats over a rendered list. No clock is
- *  ever read here — "now" is an argument, like everything else in wataui.
+ *  ever read here — "now" is an argument, like the other client facts.
  */
 object Stamps:
 

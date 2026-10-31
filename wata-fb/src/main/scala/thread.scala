@@ -59,34 +59,10 @@
  *  renders past the bar's outer end (the side away from its growth); the
  *  gestures that set one keep today's handling.
  *
- *  The body is PURE and shareable — `body(rows, motion, w, h)` over a
- *  `ThreadRow` list `rows(...)` reads from one snapshot — the
- *  `Rolodex.body`/`Rolodex.cards` split repeated, so the watch's copy
- *  (`WATCH-DRAWN-THREAD`) is a geometry file, not a port. The scroll is the
- *  same motion integrator as the rolodex (one detent per row); this file
- *  only reads the `Motion` it is handed. */
-case class ThreadRow(
-  // the differ's key: the event id, or a synthetic outbox key
-  key: String,
-  durationMs: Long,
-  own: Boolean,
-  // the bar's colour: the speaker's palette hue, white for mine
-  color: scala.Int,
-  // received and not yet played by me — full ink + the yellow cap
-  unheard: Boolean,
-  // Delivery.* — NONE on received rows
-  delivery: scala.Int,
-  // the collapsed back-off label ("" = the column stays empty)
-  stamp: String,
-  // the exact hh:mm, drawn in yellow while `playing`
-  exactStamp: String,
-  // the scrub chip's spelling for this row (`Stamps.scrub` — exact time,
-  // plus a coarse age beyond today); "" on a synthetic outbox row, which
-  // hides the chip while it is the centre.
-  scrub: String,
-  playing: Boolean,
-  favorite: Boolean
-)
+ *  The body is PURE — `body(rows, motion, w, h)` consumes the shared
+ *  `Present.RowData` list. Present owns snapshot policy; this file owns
+ *  geometry. The scroll is the same motion integrator as the rolodex (one
+ *  detent per row); this file only reads the `Motion` it is handed. */
 
 object Thread:
   /** rows on the panel: six ~21 px rows is the density this screen exists
@@ -150,7 +126,7 @@ object Thread:
     out
 
   /** the longest loaded duration in the thread (synthetic rows are 0). */
-  def maxDurOf(rs: List[ThreadRow]): Long =
+  def maxDurOf(rs: List[Present.RowData]): Long =
     var out = 0L
     var cur = rs
     var going = true
@@ -164,7 +140,7 @@ object Thread:
 
   // ---- the screen -----------------------------------------------------------
 
-  def body(rows: List[ThreadRow], count: scala.Int, m: Motion,
+  def body(rows: List[Present.RowData], count: scala.Int, m: Motion,
       w: scala.Int, h: scala.Int, chip: String): View =
     val p = Motion.offset(m)
     val centre = Motion.centre(m, count)
@@ -177,7 +153,7 @@ object Thread:
     var i = lo
     while i <= hi do
       rowAt(rows, i) match
-        case r: Some[ThreadRow] =>
+        case r: Some[Present.RowData] =>
           rowView(r.value, i, p, i == centre, maxDur, w, h) match
             case v: Some[View] => acc = Keyed(r.value.key, v.value) :: acc
             case None          => ()
@@ -228,7 +204,7 @@ object Thread:
     if n < 3 then 3 else n
 
   /** one row, or None when it is entirely off the panel. */
-  def rowView(r: ThreadRow, i: scala.Int, p: scala.Double, isCentre: Boolean,
+  def rowView(r: Present.RowData, i: scala.Int, p: scala.Double, isCentre: Boolean,
       maxDur: Long, w: scala.Int, h: scala.Int): Option[View] =
     val rh = rowH(h)
     val y = centreY(h) + roundI((i.toDouble - p) * rh.toDouble)
@@ -298,160 +274,12 @@ object Thread:
   def roundI(x: scala.Double): scala.Int =
     if x >= 0.0 then (x + 0.5).toInt else -(((-x) + 0.5).toInt)
 
-  // ---- from the snapshot ----------------------------------------------------
+  // ---- geometry's list access ----------------------------------------------
 
-  /** how many rows the outbox contributes at the top of this conversation's
-   *  thread: one per queued send, plus one while the refused marker is up.
-   *  This is the offset between a row index and a timeline index — the
-   *  cursor/action plumbing uses it through `WataLogic`. */
-  def synthCount(conv: Conversation, unsent: List[String],
-      undelivered: List[String]): scala.Int =
-    var n = WataLogic.outboxSending(unsent, conv)
-    if WataLogic.convKeyed(undelivered, conv) then n = n + 1
-    n
-
-  /** the whole thread, newest first: the outbox's synthetic rows, then the
-   *  timeline. Everything a row shows is read here, so `body` is a pure
-   *  function of plain values.
-   *
-   *  Speaker colours come from the SAME roster assignment the rolodex draws
-   *  with (`Palette.forRoster` over the whole conversation list) — a DM's
-   *  subject is its contact, so the same person is the same colour on their
-   *  card and on every bar of theirs in any thread. A sender with no card
-   *  (left the roster) falls back to their id's own preference. */
-  def rows(snap: StateSnapshot, conv: Conversation, selfId: String, nowMs: Long,
-      playingId: String, unsent: List[String],
-      undelivered: List[String]): List[ThreadRow] =
-    val pal = rosterPairs(snap)
-    var acc: List[ThreadRow] = Nil
-    // synthetic outbox rows, newest first: still-queued sends, then the
-    // refused marker (the dropped send was older than anything still queued)
-    val nq = WataLogic.outboxSending(unsent, conv)
-    var qi = 0
-    while qi < nq do
-      acc = ThreadRow("queued-" + qi, 0L, true, Color.white, false,
-        Delivery.QUEUED, "", "", "", false, false) :: acc
-      qi += 1
-    if WataLogic.convKeyed(undelivered, conv) then
-      acc = ThreadRow("refused", 0L, true, Color.white, false,
-        Delivery.REFUSED, "", "", "", false, false) :: acc
-    var cur = conv.messages
-    var going = true
-    while going do
-      cur match
-        case m :: t =>
-          acc = timelineRow(m, selfId, nowMs, playingId, pal) :: acc
-          cur = t
-        case Nil => going = false
-    withStamps(ListOps.reverse(acc))
-
-  def timelineRow(m: VoiceMessage, selfId: String, nowMs: Long,
-      playingId: String, pal: List[HuePair]): ThreadRow =
-    val own = selfId != "" && m.sender.id == selfId
-    val col = if own then Color.white else colorOf(pal, m.sender.id)
-    val unheard = !own && !m.isPlayed
-    val delivery =
-      if !own then Delivery.NONE
-      else if m.playedByPeer then Delivery.PLAYED
-      else Delivery.SERVER
-    // the exact stamp only when the clock can vouch for it: a FUTURE
-    // timestamp (the 1970-boot handset before the clock steps, and the
-    // scripted harness's virtual clock against real server stamps) falls
-    // back to the back-off label — the same clamp the age column has, and
-    // what keeps a playing-row frame a golden.
-    val exact =
-      if nowMs >= m.timestamp then Stamps.exact(m.timestamp)
-      else Stamps.label(nowMs, m.timestamp)
-    ThreadRow(m.id, m.durationMs, own, col, unheard, delivery,
-      Stamps.label(nowMs, m.timestamp), exact, Stamps.scrub(nowMs, m.timestamp),
-      playingId != "" && m.id == playingId, m.isFavorite)
-
-  /** apply the collapse over the built list (render order, newest first):
-   *  consecutive identical labels keep only the first. */
-  def withStamps(rs: List[ThreadRow]): List[ThreadRow] =
-    val collapsed = Stamps.collapse(stampsOf(rs))
-    var acc: List[ThreadRow] = Nil
-    var cur = rs
-    var lab = collapsed
-    var going = true
-    while going do
-      cur match
-        case r :: t =>
-          lab match
-            case l :: lt =>
-              acc = withStamp(r, l) :: acc
-              lab = lt
-            case Nil => acc = r :: acc
-          cur = t
-        case Nil => going = false
-    ListOps.reverse(acc)
-
-  def withStamp(r: ThreadRow, stamp: String): ThreadRow =
-    ThreadRow(r.key, r.durationMs, r.own, r.color, r.unheard, r.delivery,
-      stamp, r.exactStamp, r.scrub, r.playing, r.favorite)
-
-  def stampsOf(rs: List[ThreadRow]): List[String] =
-    var acc: List[String] = Nil
-    var cur = rs
-    var going = true
-    while going do
-      cur match
-        case r :: t =>
-          acc = r.stamp :: acc
-          cur = t
-        case Nil => going = false
-    ListOps.reverse(acc)
-
-  // ---- the roster's colours -------------------------------------------------
-
-  /** (subject id, hue) for every conversation — the rolodex's assignment,
-   *  restated as pairs a sender id can be looked up in. */
-  def rosterPairs(snap: StateSnapshot): List[HuePair] =
-    var subs: List[String] = Nil
-    var cs = snap.conversations
-    var g0 = true
-    while g0 do
-      cs match
-        case c :: t =>
-          subs = Palette.subjectOf(c.convType, c.hasContact,
-            c.contact.user.id, c.roomId) :: subs
-          cs = t
-        case Nil => g0 = false
-    val ordered = ListOps.reverse(subs)
-    var cols = Palette.forRoster(ordered)
-    var acc: List[HuePair] = Nil
-    var ids = ordered
-    var going = true
-    while going do
-      ids match
-        case i :: t =>
-          cols match
-            case col :: ct =>
-              acc = HuePair(i, col) :: acc
-              cols = ct
-            case Nil => ()
-          ids = t
-        case Nil => going = false
-    ListOps.reverse(acc)
-
-  def colorOf(pal: List[HuePair], id: String): scala.Int =
-    var out = -1
-    var cur = pal
-    var going = true
-    while going do
-      cur match
-        case h :: t =>
-          if h.id == id then
-            out = h.color
-            going = false
-          else cur = t
-        case Nil => going = false
-    if out < 0 then Palette.forUser(id) else out
-
-  def rowAt(rs: List[ThreadRow], i: scala.Int): Option[ThreadRow] =
+  def rowAt(rs: List[Present.RowData], i: scala.Int): Option[Present.RowData] =
     var cur = rs
     var j = 0
-    var out: Option[ThreadRow] = None
+    var out: Option[Present.RowData] = None
     var going = true
     while going do
       cur match
@@ -465,7 +293,7 @@ object Thread:
         case Nil => going = false
     out
 
-  def lenRows(rs: List[ThreadRow]): scala.Int =
+  def lenRows(rs: List[Present.RowData]): scala.Int =
     var n = 0
     var cur = rs
     var going = true
@@ -477,5 +305,3 @@ object Thread:
         case Nil => going = false
     n
 
-/** one roster subject and its assigned hue. */
-case class HuePair(id: String, color: scala.Int)

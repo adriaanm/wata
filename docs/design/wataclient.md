@@ -25,7 +25,7 @@ tree goes stale silently on any edit under `wataclient/src/`. Re-enabling
 it means putting `publish` back in `wataclient/sgo.build`, running `sgo
 emit`, and committing the result — plus a check that keeps it honest.
 
-Total size: 13 files, ~3400 lines, under `wataclient/src/main/scala/`.
+Sources live under `wataclient/src/main/scala/`.
 
 ## Why a separate module
 
@@ -564,6 +564,48 @@ by **chroma** — the eighth is a low-saturation `sand` rather than a second pin
 because a near-neutral is instantly not-a-hue and buys more separation than an
 eighth saturated colour crammed between two others.
 
+## Shared card and row facts (`present.scala`)
+
+`Present` builds geometry-free records from one immutable snapshot and explicit
+inputs: current time, the playing room/event, self id, and the outbox's queued
+and refused keys. It reads no clock or runtime cell and imports no platform.
+
+- `cards` returns `CardData` in conversation order: stable room/contact key,
+  family/group/contact name ("Chat" when unknown), whole-roster RGB565 colour,
+  state line, unheard count, outbox severity and queued-entry count. Duplicate
+  queued keys count separately; room and contact spellings both match a DM.
+  Refused outranks queued. The state line carries a sending suffix only for
+  queued-only state. Future timestamps read as "just now"; day ages cap at 99.
+- `rows` returns `RowData` newest-first, with one synthetic row per queued
+  entry and a refused marker ahead of the timeline. `synthCount` is that
+  prefix's length, which selection/action code subtracts before indexing the
+  timeline. Each record carries duration, ownership, speaker colour, unheard
+  and delivery state, collapsed/exact/scrub stamps, playing and favourite.
+  Speaker colours use the cards' roster assignment, with a per-id fallback
+  for someone outside the roster. Own rows use `Palette.MINE`, not a contact
+  hue. An unknown self id never identifies an own row.
+- `Stamps` and `Delivery` are client vocabulary, not view-algebra dependencies.
+  `Stamps` implements age back-off, UTC exact/scrub spellings and collapse;
+  `Delivery` defines the outbound states and their two abstract dot slots.
+  Native layout and the handset decide how to display these same facts.
+
+The framebuffer's `Rolodex.body` and `Thread.body` consume `Present.CardData`
+and `Present.RowData` directly; their files contain geometry and list access,
+not another snapshot builder. Mac inherits those files by symlink. The iOS
+native screen integration is pending under plan 0079; its retained screen
+copies are not claimed migrated by these portable gates.
+
+`PresentOracle.report()` pins every record field over eight deterministic
+snapshot fixtures and nine age boundaries. `wata-fb presenttest` drives it;
+`just client-tests` check 10 byte-diffs `tools/wataclient-present.expected.txt`.
+The initial report was compared with the independent framebuffer builders
+before their removal. An intentional off-by-one synthetic-prefix mutation
+fails both this oracle and the existing one-shot action oracle. Handset
+pixels remain pinned by `golden` and all 32 `fb-ui-tests` scenarios; these
+are not native phone hierarchy or simulator evidence. The detailed stamp/dot
+contract and its unchanged `ruletest` gate are documented in
+[wataui.md](wataui.md#the-thread-rules-plan-0078).
+
 ## HTTP transport and JSON handling
 
 Two small modules separate "shape the Matrix wire protocol" from "send
@@ -795,8 +837,13 @@ checked against a separately pinned expected-output file in CI.
 | `ogg.scala` | 193 | Ogg container reader/writer for Opus audio, plus a bit-serial CRC-32. |
 | `outbox.scala` | 465 | The bounded, persistent outbox: the `OutboxStore` capability, `MemOutbox`, the classified send/retry policy, and the entry format. |
 | `playq.scala` | 166 | The woken-playback queue: a burst of messages a push woke the client to play, drained in arrival order, with the per-message live-play window and the no-progress cap. |
-| `palette.scala` | 309 | A person's colour: the eight-hue palette (black text on every one, spread by hue, lightness and chroma), the family thread's cyan, and the set-based derivation (`forRoster`) that stands in for the server-side profile field. |
+| `palette.scala` | 314 | A person's colour: the eight-hue palette (black text on every one, spread by hue, lightness and chroma), the family thread's cyan, and the set-based derivation (`forRoster`) that stands in for the server-side profile field. |
 | `playqoracle.scala` | 183 | The caller's serve loop over a virtual clock, eight scripted bursts, rendered as a deterministic transcript for CI pinning. |
+| `present.scala` | 362 | Shared card/row records and snapshot builders, identity, state lines, outbox counts, speaker colours and the synthetic-row prefix. No layout or platform state. |
+| `presentoracle.scala` | 133 | Deterministic snapshot-to-presentation oracle; every card/row field and order, plus age boundaries. |
+| `stamps.scala` | 164 | UTC timestamp back-off, exact/scrub labels and consecutive-label collapse. |
+| `delivery.scala` | 71 | Own-row delivery vocabulary and abstract dot-slot states. |
+| `rulesoracle.scala` | 116 | The stamp/delivery rule oracle, driven by `wata-fb ruletest`. |
 | `oracle.scala` | 398 | Portable byte-level self-test report (CRC, Ogg round trip, `Bytes`/`IArray` conformance) plus a foreign-container fixture walker. |
 | `runtime.scala` | 796 | `MatrixClient` handle, `Runtime` object: construction, the retrying session loop, backoff, action loop, backfill orchestration, polling helpers. |
 | `session.scala` | 41 | `Session` record (stored login credentials) and its JSON (de)serialization. |

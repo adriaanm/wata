@@ -388,7 +388,7 @@ object WataLogic:
    *  "" on row 0 — the newest row is not anchored, it TRACKS newest, so a
    *  cursor left where `enterConv` put it keeps pointing at each arrival
    *  (the walkie-talkie default: the top row is the message to play next).
-   *  `synth` is the outbox's synthetic head-row count (`Thread.synthCount`);
+   *  `synth` is the outbox's synthetic head-row count (`Present.synthCount`);
    *  a synthetic row has no event id and anchors as "". */
   def anchorAtRow(snap: StateSnapshot, convIdx: scala.Int, sel: scala.Int,
       synth: scala.Int): String =
@@ -401,7 +401,7 @@ object WataLogic:
   def synthCountAt(snap: StateSnapshot, convIdx: scala.Int, unsent: List[String],
       undelivered: List[String]): scala.Int =
     convAt(snap, convIdx) match
-      case c: Some[Conversation] => Thread.synthCount(c.value, unsent, undelivered)
+      case c: Some[Conversation] => Present.synthCount(c.value, unsent, undelivered)
       case None => 0
 
   /** how many rows the thread shows: the timeline plus the outbox's
@@ -802,7 +802,7 @@ object WataLogic:
                 VText(0, FOOTER_ROW, contactsFooter(quitArmed), Color.midGray)) :: Nil))))
       else
         val roll = Rolodex.body(
-          Rolodex.cards(snap, nowMs, s.playingRoom, unsent, undelivered), count, s.motion,
+          Present.cards(snap, nowMs, s.playingRoom, unsent, undelivered), count, s.motion,
           Display.W, Display.H)
         var kids: List[Keyed] = Nil
         if !NetStatus.isHealthy(net.health) || NetStatus.isNoPipe(net.pipe)
@@ -836,68 +836,6 @@ object WataLogic:
   def contactsFooter(quitArmed: Boolean): String =
     if quitArmed then "BACK again to exit" else "UP/DN sel OK open PTT talk"
 
-  /** 0 = nothing pending, 1 = something of ours is still queued, 2 = something
-   *  of ours will never arrive. The louder one wins: a lost message is worth
-   *  more of the row than a waiting one. */
-  def outboxMark(unsent: List[String], undelivered: List[String], conv: Conversation): scala.Int =
-    var out = 0
-    if convKeyed(unsent, conv) then out = 1
-    if convKeyed(undelivered, conv) then out = 2
-    out
-
-  /** a conversation's identity: its room, or its contact for a DM room that
-   *  does not exist yet — the same pairing `convKeyed` matches outbox keys by,
-   *  so a row and the marks meant for it always name the same thing. */
-  def convKey(conv: Conversation): String =
-    var out = ""
-    if conv.hasContact then out = conv.contact.user.id
-    if conv.roomId != "" then out = conv.roomId
-    out
-
-  /** how many of the keys name this conversation — `unsent` carries ONE KEY
-   *  PER QUEUED ENTRY (outbox.scala), so this is the count the rolodex
-   *  card's "N sending" band shows. Both spellings of the conversation's
-   *  key, like `convKeyed`. */
-  def outboxSending(unsent: List[String], conv: Conversation): scala.Int =
-    var n = 0
-    if conv.roomId != "" then n = n + countKey(unsent, conv.roomId)
-    if conv.hasContact then n = n + countKey(unsent, conv.contact.user.id)
-    n
-
-  def countKey(keys: List[String], k: String): scala.Int =
-    var n = 0
-    var cur = keys
-    var going = true
-    while going do
-      cur match
-        case h :: t =>
-          if h == k then n = n + 1
-          cur = t
-        case Nil => going = false
-    n
-
-  /** does one of the keys name this conversation — by room, or by contact for
-   *  a DM room that did not exist when the send was queued? */
-  def convKeyed(keys: List[String], conv: Conversation): Boolean =
-    var out = false
-    if conv.roomId != "" && hasKey(keys, conv.roomId) then out = true
-    if conv.hasContact && hasKey(keys, conv.contact.user.id) then out = true
-    out
-
-  def hasKey(keys: List[String], k: String): Boolean =
-    var cur = keys
-    var out = false
-    var going = true
-    while going do
-      cur match
-        case h :: t =>
-          if h == k then
-            out = true
-            going = false
-          else cur = t
-        case Nil => going = false
-    out
-
   /** the conversation screen — plan 0078's DRAWN THREAD: a pure function of
    *  the applet state and the frame's snapshot (plus the outbox marker lists,
    *  which the synthetic queued/refused rows are built from). Nothing here
@@ -917,7 +855,7 @@ object WataLogic:
     // group's stamp name — "Chat" only when nothing knows better.
     var header = convName(snap, conv)
     if header == "" || header == "?" then header = "Chat"
-    val rows = Thread.rows(snap, conv, selfIdOf(snap), nowMs, s.playingId,
+    val rows = Present.rows(snap, conv, selfIdOf(snap), nowMs, s.playingId,
       unsent, undelivered)
     val n = Thread.lenRows(rows)
     var kids: List[Keyed] = Nil
@@ -931,7 +869,7 @@ object WataLogic:
       val chip =
         if chipShowing(s) then
           Thread.rowAt(rows, Motion.centre(s.convMotion, n)) match
-            case r: Some[ThreadRow] => r.value.scrub
+            case r: Some[Present.RowData] => r.value.scrub
             case None => ""
         else ""
       kids = Keyed("rows", Thread.body(rows, n, s.convMotion, Display.W,
@@ -949,15 +887,7 @@ object WataLogic:
    *  and the scripted harness runs a virtual frame clock against real server
    *  timestamps; both belong in the newest bucket, and the clamp is what
    *  keeps the golden frames deterministic. */
-  def ageStr(nowMs: Long, ts: Long): String =
-    val diff = nowMs - ts
-    if diff < 60000L then "now"
-    else if diff < 3600000L then "" + (diff / 60000L).toInt + "m"
-    else if diff < 86400000L then "" + (diff / 3600000L).toInt + "h"
-    else
-      var d = (diff / 86400000L).toInt
-      if d > 99 then d = 99
-      "" + d + "d"
+  def ageStr(nowMs: Long, ts: Long): String = Present.ageStr(nowMs, ts)
 
   /** the send/play flash, while its timer runs. An empty group is what "no
    *  flash" looks like as data — the four states are exclusive and the losing
@@ -1187,25 +1117,7 @@ object WataLogic:
     case _: ConnAuthRejected => "Account rejected"
 
   def convName(snap: StateSnapshot, conv: Conversation): String =
-    if isFamily(conv.convType) then familyName(snap)
-    else if isGroup(conv.convType) then conv.name
-    else if conv.hasContact then conv.contact.user.displayName
-    else "?"
-
-  def familyName(snap: StateSnapshot): String =
-    var out = "Family"
-    if snap.hasFamily then out = snap.family.name
-    out
-
-  def isFamily(t: ConversationType): Boolean = t match
-    case _: FamilyConv => true
-    case _: GroupConv  => false
-    case _: DmConv     => false
-
-  def isGroup(t: ConversationType): Boolean = t match
-    case _: GroupConv  => true
-    case _: FamilyConv => false
-    case _: DmConv     => false
+    Present.convName(snap, conv)
 
   /** duration mm:ss from ms. */
   def durStr(ms: Long): String =

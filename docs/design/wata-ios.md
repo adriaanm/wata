@@ -19,6 +19,24 @@ not; a re-copy that stops compiling against `stubs.scala` is the
 tripwire keeping the duplicate in step), and `main.scala` is wata-mac's
 pump with the mac-only seams swapped.
 
+## Native screen boundary (plan 0079)
+
+The phone still renders the retained copies described below; its contacts
+screen is not native yet. `Present` in `wataclient` provides shared card/row facts
+(names, roster colours, unheard/outbox state, delivery and stamps), and the
+framebuffer consumes those records with unchanged golden checkpoints. That
+portable contract is now exercised by `just client-tests`' `presenttest`
+oracle. It is not evidence that UIKit has laid out a native list.
+
+The expanded generated UIKit bindings are present. The next screen slice must
+extend the Sgola facade and consume `Present.cards` in a native scroll view,
+with palette cards, system text styles, Dynamic Type, safe areas and accessible
+tap targets. Screen state, layout and action policy belong in Sgola, not an
+application-specific Go shell. Existing retained boot/conversation surfaces
+and PushToTalk's single transmission path must remain coherent during the
+transition. Native hierarchy/scroll/tap assertions, simulator render evidence
+and device-only PushToTalk evidence remain distinct gates.
+
 ## What differs from the mac stage
 
 - **Geometry: no y flip.** UIKit's y axis points down, like the stage's

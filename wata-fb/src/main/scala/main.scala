@@ -30,6 +30,9 @@ object Main:
     // it is pinned here rather than only in a macOS-only smoke.
     else if args.length > 0 && args(0) == "notifytest" then
       printReport(NotifyOracle.report())
+    // Portable card/row facts; pixels and native layout remain separate gates.
+    else if args.length > 0 && args(0) == "presenttest" then
+      printReport(PresentOracle.report())
     // the sgola-side Ogg/CRC byte oracle: the SAME OggOracle.report() the JVM
     // conformance seed runs, exercised on the Go-emitted side too (this catches
     // codegen-only drift, since the writer bug that motivated this oracle only
@@ -50,7 +53,7 @@ object Main:
       printReport(DiffOracle.report())
     // the thread rules' oracle (plan 0078, tools/wataui-tests.sh): the stamp
     // back-off and the delivery squares, byte-diffed against
-    // tools/wataui-rules.expected.txt. Pure wataui rules; wata-fb only drives.
+    // tools/wataui-rules.expected.txt. Pure client rules; wata-fb only drives.
     else if args.length > 0 && args(0) == "ruletest" then
       printReport(ThreadRulesOracle.report())
     // the framebuffer golden-frame oracle + smoke.
