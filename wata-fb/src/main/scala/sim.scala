@@ -207,7 +207,7 @@ object Sim:
    *  the stored session, the same way the device's `ui` does. `--once` is
    *  found by scanning rather than by position, so it works with any number
    *  of credential arguments. */
-  def run(args: Array[String]): Unit =
+  def run(args: Array[String]): Unit throws Exception =
     val cfg = FbConfig.resolve(FbConfig.argAt(args, 1), FbConfig.argAt(args, 2),
       FbConfig.argAt(args, 3), 5000)
     if cfg.homeserver == "" then println(FbConfig.noServerMsg("sim"))
@@ -221,7 +221,7 @@ object Sim:
       i = i + 1
     out
 
-  def loop(cfg: ClientConfig, once: Boolean): Unit =
+  def loop(cfg: ClientConfig, once: Boolean): Unit throws Exception =
     val clock = FbCaps.clock()
     val c = Runtime.makeWithAudioStored(cfg, FbCaps.httpDo(), clock, FbConfig.outbox())
     Ui.resetCells()

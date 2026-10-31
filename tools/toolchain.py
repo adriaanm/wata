@@ -214,10 +214,19 @@ def cmd_build(_args):
         print("toolchain: building the frontend daemon jar")
         run(["bash", "tools/frontend/build.sh"], cwd=home, env=env)
 
+    # The classifier is part of this compiler's runtime, not an optional dev
+    # checkout. Provision only from an explicit input; otherwise require the
+    # installed bundle to match the driver's pinned manifest and checksums.
+    driver = str(sgo_bin(home))
+    prepared = env.get("SGOLA_CLASSIFIER_CHECKOUT")
+    if prepared:
+        checkout = str(Path(prepared).expanduser().resolve())
+        run([driver, "classifier", "provision", checkout], cwd=home, env=env)
+    run([driver, "classifier", "verify"], cwd=home, env=env)
+
     # A resident frontend daemon from an earlier build keeps serving its old
-    # classes (empty minlib early jars, phantom diagnostics from the wrong
-    # commit's checks). Restart it so the daemon always matches the jars.
-    run([str(home / "sgo" / "sgo"), "frontend", "restart"], cwd=home, env=env, check=False)
+    # classes. Both validation and restart must succeed before declaring ready.
+    run([driver, "frontend", "restart"], cwd=home, env=env)
 
     print(f"toolchain: ready ({home})")
 
@@ -247,6 +256,7 @@ def cmd_status(_args):
         ("sgo driver", sgo_bin(home)),
         ("plugin jar", plugin[0] if plugin else home / 'plugin/target/MISSING'),
         ("frontend  ", home / "tools" / "frontend" / "frontend.jar"),
+        ("classifier", home / "toolchain" / "cc-classifier" / "manifest"),
     ):
         print(f"{label} {'present' if Path(path).exists() else 'ABSENT'}")
     print(f"go pin     {go_pin(home) or 'unknown'}")

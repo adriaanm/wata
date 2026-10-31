@@ -15,7 +15,7 @@ import language.experimental.saferExceptions
  *  driving script greps for the PASS/FAIL line). */
 object Selftest:
 
-  def run(stageArg: String): Unit =
+  def run(stageArg: String): Unit throws Exception =
     val stage = if stageArg == "" then "all" else stageArg
     if stage != "all" && stage != "echo" && stage != "play" then
       println("selftest: want --selftest echo|play|all")

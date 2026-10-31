@@ -374,6 +374,105 @@ second consumer hand-writes an appkit facade; rung 2 waits for its
 three gates, and plan 0038's rule applies: a green spike is evidence,
 not a mandate.
 
+## Compiler bootstrap
+
+`just sync` builds the pinned driver, plugin and frontend jars through the
+sandbox environment wrapper. `just sandbox just ci` applies the same writable
+sbt/temp/JDK setup to the gate; `just sandbox-tests` checks that environment
+without building a compiler. Shell harnesses use explicit temporary-file
+templates so BSD mktemp also respects the configured temporary directory.
+The classifier
+bundle at the toolchain-relative `toolchain/cc-classifier` path is required,
+not an optional development checkout. For a cold toolchain, supply a prepared
+classifier checkout through `SGOLA_CLASSIFIER_CHECKOUT` when running sync, or
+run `just classifier-provision <prepared-checkout>` and then `just sync`.
+No sibling compiler checkout is selected implicitly.
+
+Every bootstrap verifies the installed bundle against the driver's pinned
+manifest/checksums and requires frontend restart to succeed before printing
+ready. Provisioning, verification and restart failures remain nonzero.
+`just toolchain-tests` exercises their ordering and failure paths without a
+compiler build or network; it is also part of `just ci`.
+
+## Pending compiler compatibility checks
+
+`[REPIN-SGOLA-COMPAT]` The candidate toolchain is
+`cdf31d4db55bf340202ad75309e50bc30c0c869a`; the last verified pin is
+`050a93fec3ba2057a3223d1b47ea8b3972257d84`. The requested SHA was imported
+read-only from the maintainer checkout. Origin availability is not verified
+because this session's host-execution approval broker is unavailable. Do not commit the pin or call the repin complete until the full
+gate passes and its reproducible acquisition is established.
+
+`[WATA-REPIN-CALLABLE-MUTEX]` The repair passes the server portion of
+`just sandbox just ci` on the candidate: selfchecks, live sessions, long-poll concurrency, race checks,
+persistence, admin, command mailbox, APNs alert and PTT push suites. No Wata
+locking workaround was introduced. Driver/plugin/frontend jars are rebuilt;
+classifier identity
+`classifier:406f5c863782961e9321d33dd4605ef6a73683421bf706487835e4b46589ea72`
+is verified. Five bootstrap orchestration tests, nine sandbox-environment/harness
+tests and plain `just sync` pass. The environment wrapper is independent of
+the candidate compiler's new classifier API.
+
+The unmodified client exposes 18 emitted-Go diagnostics: six IArray tabulate
+callback results arrive as `any` at concrete Applet/int stores, and twelve
+erased List-head values arrive at specialized List/Atomic stores. The owner
+confirms delivery of `.toolchain/WATA-CDF31D4-CLIENT-BLOCKERS-2026-10-30.json`
+to the compiler agent. Those upstream defects remain open; a passing consumer
+with temporary boundaries is not evidence of their repair.
+
+Plan 0081's ticket-marked boundaries make the native framebuffer build pass.
+`just sandbox just ci` passes bootstrap/environment tests, all six server
+suites, native framebuffer smoke, the ARM static cross-build and audio test
+cross-compile (neither run on hardware), four wataui gates, nine client gates,
+APNs tests, all 23 race-enabled live integrations, the framebuffer golden,
+all 32 UI scenarios with unchanged pixel expectations, 37 bindgen tests and
+facade checks. CI then fails at `mac-build-check`: the two `supervised`
+callers in `wata-mac/src/main/scala/main.scala` still need explicit exception
+boundaries. Later CI stages have not run. Apple/terminal pump migrations and
+the tracked-error lifecycle case remain pending; normal handle stop/join/
+restart passes. No full-green repin or native iOS runtime claim is made.
+
+### Temporary consumer boundaries — removal inventory
+
+Search source with `rg -n 'WORKAROUND' wataclient/src/main/scala wata-fb/src/main/scala`.
+Every site names the upstream key and the original shape to restore:
+
+| Upstream key | Sites | Remove only after |
+| --- | --- | --- |
+| `IARRAY-TABULATE-CALLBACK-READBACK` | `Shell.replaceAt`, `Shell.update`, `SnakeLogic.move`, both `SnakeLogic.eat` branches, `OggOracle` squares | Restored direct `IArray.tabulate` builds and runs for int and Applet arrays, empty arrays and callback order/copy isolation; client and pixel gates pass. |
+| `SYNCHRONIZER-FAMILY-ELEMENT-CARRIER` / `WATA-CLIENT-LIST-CARRIER-CONSUMERS` | `Outbox.entriesC`, `Outbox.droppedC`, `SyncEngine.roomsC`, `Runtime.backfillQC`, `Ui.unsentC`, `Ui.undelivC` | Restored `Atomic[List[...]]` cells accept direct List producers, including sorted lists, tails and EvOutbox fields; client, race integration and pixel gates pass. Delete the private snapshot records/adapters too. |
+| `WATA-CLIENT-LIST-CARRIER-CONSUMERS` | `Outbox.keysOf` / `prependQueuedKey` | Restored inline tail-call conditional compiles without a private List-stamp temporary; repeated keys remain one per queued send, not deduplicated. |
+
+Indexed local Array construction preserves length, values and evaluation
+order; `IArray.from` publishes a copied immutable value. Applet arrays copy
+existing values before updating typed slots, rather than creating unlawful
+uninitialized interface slots. List adapters add a monomorphic immutable
+snapshot only at the atomic storage boundary; original Lists, ordering and
+load/store discipline are unchanged. The isolated consumer probe checks empty/
+int/interface arrays, callback order, copy isolation and List snapshot reset.
+The faithful failing sources remain in the delivered reports and Git.
+
+The handle owner's explicit wait on the stop channel is a lifecycle contract,
+not a compiler workaround to remove: exiting its supervised body cancels
+blocking children. The shell oracle harnesses compare real temporary files
+instead of BSD diff's sandbox-denied `/dev/fd` paths, preserving expectations
+and producer failures. Cross-cgo uses a workspace-owned Zig global cache by
+default, honoring an explicit `ZIG_GLOBAL_CACHE_DIR`.
+
+`[REPIN-DELETED-SOURCE]` Source-deletion pruning at `f34f37f1` is observed in
+normal compilation: the old toolchain wataui delivery/stamps/rules units and
+wata-fb copies disappear, and the new wataclient definitions are emitted and
+synced. No manual deletion was needed. Native client and pixel gates now pass
+with the temporary boundaries above; the overall repin remains provisional.
+
+`[REPIN-GOMOD-MVS]` Upstream reports same-path require conflicts resolved by
+MVS at `67e449d9`. The candidate contains it. Restore strikes' intended
+`golang.org/x/image v0.45.0` requirement, remove the `GOMOD-STAGE-NO-MVS`
+comment, and update sums only when the compatibility blockers can be resolved
+and the full gate retaken. Until then the workaround stays in place. After
+verification, send upstream a ticket stating which fixes are green and which
+workarounds were removed.
+
 ## What to watch
 
 Each landing below moves a row in this doc; the tickets name the

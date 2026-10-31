@@ -240,15 +240,15 @@ object Ui:
   /** every credential is optional: what the arguments do not give,
    *  `FbConfig.resolve` takes from the stored session, which is what lets the
    *  device boot straight into the client. */
-  def run(args: Array[String]): Unit =
+  def run(args: Array[String]): Unit throws Exception =
     runUi(FbConfig.argAt(args, 1), FbConfig.argAt(args, 2), FbConfig.argAt(args, 3))
 
-  def runUi(base: String, user: String, pass: String): Unit =
+  def runUi(base: String, user: String, pass: String): Unit throws Exception =
     val cfg = FbConfig.resolve(base, user, pass, 5000)
     if cfg.homeserver == "" then println(FbConfig.noServerMsg("ui"))
     else openAndLoop(cfg)
 
-  def openAndLoop(cfg: ClientConfig): Unit =
+  def openAndLoop(cfg: ClientConfig): Unit throws Exception =
     println("ui: opening /dev/fb0 ...")
     try
       val fd = go.syscall.open("/dev/fb0", go.syscall.O_RDWR, 0)
@@ -257,7 +257,7 @@ object Ui:
       loopWithDevice(cfg, fd, mem)
     catch case e: sgo.GoError => println("ui: device unavailable: " + e.message)
 
-  def loopWithDevice(cfg: ClientConfig, fd: scala.Int, mem: go.Bytes): Unit =
+  def loopWithDevice(cfg: ClientConfig, fd: scala.Int, mem: go.Bytes): Unit throws Exception =
     val clock = FbCaps.clock()
     val c = Runtime.makeWithAudioStored(cfg, FbCaps.httpDo(), clock, FbConfig.outbox())
     resetCells()

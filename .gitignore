@@ -112,6 +112,9 @@ inbox/
 # phone spike build products (xcframeworks, the Swift shell, server logs)
 tools/phone-spike/out/
 
+# direnv: per-machine iOS identity, never committed (see SKILL.md)
+.envrc
+
 # the PushToTalk hello's build products and the owner's provisioning profile
 tools/bindgen/hello/out/
 tools/bindgen/hello/*.mobileprovision

@@ -16,7 +16,7 @@ import language.experimental.saferExceptions
  */
 object DevCli:
 
-  def run(args: Array[String]): Unit =
+  def run(args: Array[String]): Unit throws Exception =
     if args(0) == "login" && args.length >= 4 then login(args)
     else if args(0) == "voicesend" && args.length >= 6 then voicesend(args)
     else if args(0) == "voiceplay" && args.length >= 4 then voiceplay(args)
@@ -28,7 +28,7 @@ object DevCli:
 
   // ---- login: provision a user on the trusted server (auto-created at login) ---
 
-  def login(args: Array[String]): Unit =
+  def login(args: Array[String]): Unit throws Exception =
     val c = Runtime.make(cfg(args(1), args(2), args(3)), FbCaps.httpDo(), FbCaps.clock())
     // result rides OUT of the scope as supervised's value (only Int vars have a
     // captured-ref lowering — the same pattern integ.scala's phaseCfg uses).
@@ -42,7 +42,7 @@ object DevCli:
 
   // ---- voicesend: the PTT send half, record -> upload -> m.audio ---------------
 
-  def voicesend(args: Array[String]): Unit =
+  def voicesend(args: Array[String]): Unit throws Exception =
     val secs = atoiOr(args(5), 2)
     val contact = args(4)
     val clock = FbCaps.clock()
@@ -73,7 +73,7 @@ object DevCli:
 
   // ---- voiceplay: sync -> newest voice message -> download -> speaker ----------
 
-  def voiceplay(args: Array[String]): Unit =
+  def voiceplay(args: Array[String]): Unit throws Exception =
     val clock = FbCaps.clock()
     val c = Runtime.makeWithAudio(cfg(args(1), args(2), args(3)), FbCaps.httpDo(), clock)
     val ok = sgo.supervised {
@@ -103,7 +103,7 @@ object DevCli:
   //  decode -> verified-discipline playback, repeated, with the long-poll sync
   //  loop running throughout. GC numbers ride GODEBUG=gctrace=1.)
 
-  def audiosoak(args: Array[String]): Unit =
+  def audiosoak(args: Array[String]): Unit throws Exception =
     val soakSecs = atoiOr(args(5), 300)
     val peer = args(4)
     val clock = FbCaps.clock()

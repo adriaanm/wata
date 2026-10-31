@@ -44,7 +44,7 @@ object Gio:
 
   /** the credentials are optional here too — `wata-fb gio` with none resumes
    *  the stored session, the same way the device's `ui` does. */
-  def run(args: Array[String]): Unit =
+  def run(args: Array[String]): Unit throws Exception =
     val cfg = FbConfig.resolve(FbConfig.argAt(args, 1), FbConfig.argAt(args, 2),
       FbConfig.argAt(args, 3), 5000)
     if cfg.homeserver == "" then println(FbConfig.noServerMsg("gio"))
@@ -59,7 +59,7 @@ object Gio:
       i = i + 1
     out
 
-  def loop(cfg: ClientConfig, scale: scala.Int, maxFrames: scala.Int): Unit =
+  def loop(cfg: ClientConfig, scale: scala.Int, maxFrames: scala.Int): Unit throws Exception =
     val clock = FbCaps.clock()
     val c = Runtime.makeWithAudioStored(cfg, FbCaps.httpDo(), clock, FbConfig.outbox())
     Ui.resetCells()

@@ -130,6 +130,8 @@ just sandbox just ci  # run any recipe with writable state and the configured JD
 just sandbox-tests   # environment/argument/exit-status checks (also in ci)
 just build-fb-diagnostics  # all emitted-Go errors, without the usual cutoff
 just status     # what's present, does it match the pin
+just classifier-provision <prepared-checkout>  # install the pinned classifier
+just toolchain-tests  # bootstrap orchestration tests (also in ci)
 just pin <sha>  # bump (then `just sync`)
 just build      # both apps;  also build-server, build-fb, server
 just ci         # the whole gate: smoke, persist, fb-smoke, client-tests,
@@ -154,6 +156,14 @@ on macOS, Homebrew's OpenJDK is discovered when needed. Existing
 Shell tests pass explicit temporary-file templates so they honor the selected
 temp directory on BSD as well as GNU systems. The wrapper does not escape or
 change sandbox policy, and command failures remain failures.
+
+The compiler also requires its pinned classifier bundle. A cold toolchain
+needs `just classifier-provision <prepared-checkout>` before sync completes;
+alternatively set `SGOLA_CLASSIFIER_CHECKOUT` to that prepared input when
+running `just sync`. No sibling checkout is selected implicitly. Every sync
+verifies the installed bundle's manifest/checksums and requires frontend
+restart to succeed before declaring the toolchain ready. Provisioning,
+verification and restart failures are fatal, not warnings.
 
 **Run gates in the foreground.** A verification run (`just ci`, a suite
 rerun) is the thing a session exists to wait for — run it blocking, not

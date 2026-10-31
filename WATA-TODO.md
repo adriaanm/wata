@@ -144,6 +144,19 @@ blocks + git log; each entry cites where it was recorded.*
 
 ## sgola-side items that Wata is waiting on (tracked THERE, not here)
 
+- **`REPIN-SGOLA-COMPAT`** — candidate `cdf31d4` needs ticket-marked
+  boundaries for `IARRAY-TABULATE-CALLBACK-READBACK`,
+  `WATA-CLIENT-LIST-CARRIER-CONSUMERS` and its Atomic-storage subset
+  `SYNCHRONIZER-FAMILY-ELEMENT-CARRIER`. Indexed Array construction and
+  monomorphic immutable List snapshots unblock native wata-fb; the removal
+  inventory is in `docs/design/sgola-ffi.md`. All nine client checks, 23 live
+  race integrations and 32 UI scenarios pass with unchanged expectations;
+  native/ARM cross-build smoke passes (ARM binaries not run). Full CI now
+  stops at the two unhandled supervised exception boundaries in the mac
+  pump; remaining Apple/terminal migrations and tracked-failure lifecycle
+  verification are still open. The owner confirms the cdf31d4 evidence was
+  delivered to the compiler agent. See plans 0080/0081; the pin is provisional.
+
 - **`GOMOD-STAGE-NO-MVS`** (filed 2026-08-27, sgola inbox) — sgo's
   go.mod stage errors on a version conflict between two godeps' direct
   requires instead of MVS-resolving (take-the-max, `go mod tidy`'s

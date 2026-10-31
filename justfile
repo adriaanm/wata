@@ -21,6 +21,11 @@ sandbox +command:
 sync:
     @just sandbox tools/toolchain.py sync
 
+# provision the compiler's classifier from a prepared checkout (then just sync)
+classifier-provision CHECKOUT:
+    tools/sgo classifier provision "{{CHECKOUT}}"
+    tools/sgo classifier verify
+
 # what's present, and does it match the pin
 status:
     tools/toolchain.py status
@@ -71,11 +76,15 @@ server PORT="8008":
 # Each script prints its own PASS; just stops at the first failure.
 #
 # the whole gate
-ci: sandbox-tests smoke persist admin-smoke cmd-smoke push-smoke ptt-smoke fb-smoke wataui-tests client-tests apns-tests integ golden fb-ui-tests bindgen-tests facade-check mac-build-check amd64-smoke tunnel-smoke objc-spike callback-spike interp-spike
+ci: toolchain-tests sandbox-tests smoke persist admin-smoke cmd-smoke push-smoke ptt-smoke fb-smoke wataui-tests client-tests apns-tests integ golden fb-ui-tests bindgen-tests facade-check mac-build-check amd64-smoke tunnel-smoke objc-spike callback-spike interp-spike
 
 # sandbox environment: writable state, JDK selection, instrumentation and exit status
 sandbox-tests:
     python3 tools/sandbox-tests.py
+
+# compiler bootstrap: provisioning/verification/restart must succeed in order
+toolchain-tests:
+    python3 tools/toolchain-tests.py
 
 # homeserver: selfcheck, live Matrix session, long-poll concurrency, -race
 smoke:

@@ -10,6 +10,10 @@ import language.experimental.saferExceptions
  *  device or the C toolchain. */
 object Main:
   def main(args: Array[String]): Unit =
+    try dispatch(args)
+    catch case e: Exception => println("WATA-FB FAIL scope: " + e.getMessage)
+
+  def dispatch(args: Array[String]): Unit throws Exception =
     // the sync-engine oracle driver subcommands:
     //   wata-fb synctest              print the unit oracle (the ported sync tests)
     //   wata-fb syncfix f1 f2 …       feed captured /sync fixtures (files named

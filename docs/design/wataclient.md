@@ -87,7 +87,7 @@ returns immediately — the supervised scope moves onto a goroutine the
 handle owns — and the `Handle` is the outside view:
 
 ```scala
-ClientHandle.start(cfg, http, clock, spawner): Handle
+ClientHandle.start(cfg, http, clock): Handle
   h.sendAction(a): Boolean     // trySend, as Runtime.sendAction
   h.snapshot(): StateSnapshot  // the newest published one, else the last seen
   h.connection(): ConnectionState
@@ -117,10 +117,22 @@ does. A pump that sleeps through ten rounds converges on its next read
 included).
 
 A shell's pump is a blocking `events().recv()` loop; `EvStopped` — which
-`ClientHandle.runScope` delivers after the loops are gone, making room in
+`ClientHandle.runDetached` delivers after the loops are gone, making room in
 the queue if it must — is the last event it ever gets, so the pump ends
 without the channel ever being closed under it. Callers that want a
 deadline instead use `waitEvent`/`pollEvent`.
+
+**Tracked scope failure has a detached-root boundary.** `runScope` declares
+`throws Exception` and keeps its supervised body waiting on the client's stop
+channel: returning from the body cancels blocking children, rather than
+letting the session run indefinitely. On stop, scope teardown joins the loops.
+The race-enabled `client-handle` integration exercises normal stop/join/restart.
+The detached root logs `client: scope failed: <reason>`
+and requests idempotent client shutdown before publishing `EvStopped` and
+closing the done channel. Normal and tracked-error exits both release joiners;
+a new session cannot begin while the failure handler still touches the
+runtime's single-session cells. No unchecked-throws capability is imported.
+Native failure-path verification remains part of plan 0080's pending gate.
 
 **The goroutine is the core's own.** `startClient` spawns its scope with
 `sgo.spawn` — the portable spelling of a detached spawn, added for

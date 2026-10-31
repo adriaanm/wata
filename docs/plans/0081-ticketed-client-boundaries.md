@@ -62,6 +62,37 @@ original unmodified source witnesses remain in the upstream evidence reports.
   into a compiler-repin/workaround commit. Native Apple gates still require
   host-service access; a successful frontend is not simulator evidence.
 
+## Verification and remaining work
+
+The standalone probe passes typed int/interface arrays, empty construction,
+callback order, copy isolation and List snapshot/reset checks. The bounded
+source changes build natively and pass nine client checks, four wataui checks,
+23 live integration scenarios under `-race`, the framebuffer golden and all
+32 UI scenarios without changing expected transcripts or pixels. Native smoke
+and static ARM/audio-test cross-builds pass; ARM binaries are not run here.
+Every temporary shape carries its ticket key and restoration instruction;
+`docs/design/sgola-ffi.md` holds the removal inventory.
+
+The handle integration also requires the supervised owner to wait explicitly
+on the client's stop channel: returning immediately cancels blocking children.
+With that lifecycle boundary, normal stop/join/restart passes. This is not a
+temporary compiler workaround; tracked-error cleanup still needs its own test.
+
+The gate harnesses compare actual files instead of sandbox-denied BSD diff
+process-substitution paths. Expectations are unchanged and producer failures
+remain fatal. The sandbox wrapper gives Zig a workspace-owned default global
+cache, preserves an explicit override, and passes nine environment/harness
+tests. `just integ-scenario NAME` reruns a single case; invalid filters/extra
+arguments fail instead of reporting zero scenarios as green.
+
+Foreground CI reaches `mac-build-check` after all the gates above, APNs,
+37 bindgen tests and facade checks pass. It fails on two unmigrated supervised
+exception boundaries in the mac pump. Later CI stages, Apple/terminal scope
+migration, tracked-failure cleanup and native iOS gates remain open. The pin
+and bootstrap/lifecycle adoption are still provisional; no full-green repin
+is claimed. The shared presentation/native contacts slice remains next, not
+completed by these compatibility changes.
+
 ## Out of scope
 
 Compiler development, unchecked throws, changed queue semantics, weakened

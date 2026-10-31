@@ -1,3 +1,5 @@
+import language.experimental.saferExceptions
+
 /** THE CLIENT HANDLE (plan 0025): wataclient under a shell that owns the loop.
  *
  *  `Runtime.start` forks the sync and action loops into the CALLER's
@@ -26,7 +28,7 @@
  *  consumer that sleeps through ten rounds converges on the next read.
  *
  *  A shell's pump is an ordinary blocking `events().recv()` loop; it wakes for
- *  the last time on `EvStopped`, which `runScope` delivers after the loops are
+ *  the last time on `EvStopped`, which `runDetached` delivers after the loops are
  *  gone (making room in the queue if it has to — see `signalStopped`). Tests
  *  and other pollers use `waitEvent`, which is the same thing with a deadline
  *  served by the `Clock` capability.
@@ -111,19 +113,36 @@ object ClientHandle:
     // local-val path (see `Runtime.mk`).
     val done = sgo.makeChan[Boolean]()
     val h = Handle(c, done)
-    sgo.spawn(() => ClientHandle.runScope(h))
+    sgo.spawn(() => ClientHandle.runDetached(h))
     h
+
+  /** The detached root has no caller to return a tracked failure to. Log it
+   *  and stop the client before publishing its terminal notification, so a
+   *  joiner cannot start another session while teardown still touches the
+   *  runtime's single-session cells. Both outcomes release every waiter. */
+  def runDetached(h: Handle): Unit =
+    try runScope(h)
+    catch
+      case e: Exception =>
+        Runtime.stopClient(h.client)
+        println("client: scope failed: " + e.getMessage)
+    finally
+      signalStopped(h, 0)
+      h.done.close()
 
   /** WHAT THE GOROUTINE RUNS. The supervised scope is unchanged — it is just
    *  no longer the caller's: `Runtime.start` forks the two loops into it and
    *  the scope exit joins them, which happens once `stop()` has signalled
-   *  both. Then the pump gets its last event and `done` closes. */
-  def runScope(h: Handle): Unit =
+   *  both. Tracked failures propagate to the detached root, which publishes
+   *  the terminal notification only after handling the failure. */
+  def runScope(h: Handle): Unit throws Exception =
     sgo.supervised {
       Runtime.start(h.client)
+      // Scope exit cancels blocking children. Keep the owner alive until
+      // the app requests stop; only then let teardown join both loops.
+      val stopped = h.client.stop.recv()
+      ()
     }
-    signalStopped(h, 0)
-    h.done.close()
 
   /** deliver `EvStopped` even to a pump that has fallen behind: on a full
    *  queue, drop the oldest topic and retry. Bounded by the queue's capacity,

@@ -203,12 +203,12 @@ object UiScript:
 
   // ---- entry -----------------------------------------------------------------
 
-  def run(args: Array[String]): Unit =
+  def run(args: Array[String]): Unit throws Exception =
     if args.length < 6 then
       println("uitest: want  wata-fb uitest <script> <base> <user> <pass> <outdir>")
     else runScript(args(1), args(2), args(3), args(4), args(5))
 
-  def runScript(path: String, base: String, user: String, pass: String, outdir: String): Unit =
+  def runScript(path: String, base: String, user: String, pass: String, outdir: String): Unit throws Exception =
     var body = ""
     try
       val raw = go.sys.readFile(path)

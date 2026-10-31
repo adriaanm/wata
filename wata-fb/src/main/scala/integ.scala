@@ -79,21 +79,29 @@ object Integ:
    *  restart mid-outage is. */
   def phaseStored(config: ClientConfig, dir: String)(body: MatrixClient => Boolean): Boolean =
     val c = Runtime.makeStored(config, FbCaps.httpDo(), FbCaps.clock(), FbConfig.outboxAt(dir))
-    sgo.supervised {
+    try sgo.supervised {
       Runtime.start(c)
       var ok = body(c)
       Runtime.stopClient(c)
       ok
     }
+    catch case e: Exception => scopeFailed(c, e)
 
   def phaseCfg(config: ClientConfig)(body: MatrixClient => Boolean): Boolean =
     val c = Runtime.make(config, FbCaps.httpDo(), FbCaps.clock())
-    sgo.supervised {
+    try sgo.supervised {
       Runtime.start(c)
       var ok = body(c)
       Runtime.stopClient(c)
       ok
     }
+    catch case e: Exception => scopeFailed(c, e)
+
+  /** A failed test scope is a failed scenario, never a successful default. */
+  def scopeFailed(c: MatrixClient, e: Exception): Boolean =
+    Runtime.stopClient(c)
+    println("integ: scope failed: " + e.getMessage)
+    false
 
   /** a fake Ogg payload ("OggS\x00\x02" + 8 zero bytes) — the media repo
    *  accepts arbitrary bytes; upload/send is what's exercised. */
@@ -711,13 +719,14 @@ object Integ:
   def s15(): Boolean =
     val config = ClientConfig(DEAD_BASE, "alice", PASS, 1000, Session("", "", "", "", ""))
     val c = Runtime.make(config, FbCaps.httpDo(), FbCaps.clock())
-    sgo.supervised {
+    try sgo.supervised {
       Runtime.start(c)
       val ok = offlineChecks(c)
       Runtime.stopClient(c)
       Runtime.stopClient(c)   // idempotent: Settings->Network OFF, then quit
       ok
     }
+    catch case e: Exception => scopeFailed(c, e)
 
   def offlineChecks(c: MatrixClient): Boolean =
     if !Runtime.waitForConnection(c, ConnError(), 10000L) then false
@@ -758,12 +767,13 @@ object Integ:
   def s16(): Boolean =
     val config = ClientConfig(base, "alice", "not-the-password", 1000, Session("", "", "", "", ""))
     val c = Runtime.make(config, FbCaps.httpDo(), FbCaps.clock())
-    sgo.supervised {
+    try sgo.supervised {
       Runtime.start(c)
       val ok = rejectedChecks(c)
       Runtime.stopClient(c)
       ok
     }
+    catch case e: Exception => scopeFailed(c, e)
 
   def rejectedChecks(c: MatrixClient): Boolean =
     if !Runtime.waitForConnection(c, ConnAuthRejected(), 10000L) then false
