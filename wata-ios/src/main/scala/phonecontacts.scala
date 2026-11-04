@@ -6,6 +6,7 @@ case class PhoneContactsUI(root: go.uikit.UIView, scroll: go.uikit.UIView,
   cards: List[Present.CardData], width: Double, height: Double, textScale: Double)
 
 object PhoneContacts:
+  import PhoneUI.{rect, label}
   private val pending: sgo.Atomic[PhoneContactsFrame] =
     sgo.atomic(PhoneContactsFrame(false, Nil))
   private val mounted: sgo.Atomic[Option[PhoneContactsUI]] = sgo.atomic(None)
@@ -42,9 +43,6 @@ object PhoneContacts:
               cur = t
           case Nil => going = false
     case None => ()
-
-  def rect(x: Double, y: Double, w: Double, h: Double): go.uikit.CGRect =
-    go.uikit.CGRect(go.uikit.CGPoint(x, y), go.uikit.CGSize(w, h))
 
   def create(): PhoneContactsUI =
     val b = go.iosshell.containerBounds()
@@ -91,24 +89,6 @@ object PhoneContacts:
               i += 1
               cards = t
           case Nil => looking = false
-
-  /** Measure wrapped labels after scaling the system font, so accessibility
-   *  sizes grow both card heights and the scrollable content. */
-  def label(parent: go.uikit.UIView, text: String, x: Double, y: Double,
-      width: Double, points: Double, weight: Double, style: String,
-      color: Int): Double =
-    val v = go.iosui.allocLabelAsView().initWithFrame(rect(x, y, width, 1.0))
-    val l = go.iosui.asLabel(v)
-    l.setText(text)
-    l.setNumberOfLines(0)
-    l.setTextColor(IosStage.colorA(color, if weight < 0.5 then 180 else 255))
-    val font = go.uikit.getUIFontClass().systemFontOfSizeWeight(points, weight)
-    l.setFont(go.uikit.getUIFontMetricsClass().metricsForTextStyle(style).scaledFontForFont(font))
-    val size = v.sizeThatFits(go.uikit.CGSize(width, 100000.0))
-    v.setFrame(rect(x, y, width, size.height))
-    parent.addSubview(v)
-    go.iosui.releaseView(v)
-    size.height
 
   def render(ui: PhoneContactsUI, cards: List[Present.CardData],
       bounds: go.uikit.CGRect, scale: Double): PhoneContactsUI =

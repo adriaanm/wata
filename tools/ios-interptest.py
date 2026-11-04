@@ -19,6 +19,7 @@ Needs Xcode + an iOS simulator runtime; not in ci.
 """
 
 import argparse
+import os
 import pathlib
 import re
 import subprocess
@@ -65,6 +66,7 @@ def stage_bundle():
 def stage_run():
     if not APP.exists():
         sys.exit("ios-interptest: no .app — run the bundle stage")
+    os.environ["SIMCTL_CHILD_WATA_MAC_AUDIO"] = "fake"
     sc = simrun.simctl()
     udid = simrun.ensure_device(sc)
     simrun.run(sc + ["bootstatus", udid, "-b"])
@@ -76,7 +78,7 @@ def stage_run():
             lines, elapsed, missing = simrun.launch_expect_verdict(
                 sc, udid, APP, BUNDLE_ID, [PASS_RE], done_res=DONE_RES,
                 timeout=90, args=["interptest"],
-                screenshot=EMIT / f"native-contacts-{size}.png")
+                screenshot=EMIT / f"native-thread-{size}.png")
             print(f"ios-interptest: {size} launch-to-verdict {elapsed:.2f}s")
             fails = [line for line in lines if line.startswith("interptest: FAIL")]
             if missing or fails:

@@ -93,6 +93,16 @@ func (o UIButton) ImageView() UIImageView {
 	return UIImageView{o.ID.Send(selImageView)}
 }
 
+// Menu — An optional menu for the button to display. The button will automatically enable or disable its contextMenuInteraction when a non-nil or nil menu is set. Defaults to nil.
+func (o UIButton) Menu() UIMenu {
+	return UIMenu{o.ID.Send(selMenu)}
+}
+
+// SetMenu writes the UIButton property menu.
+func (o UIButton) SetMenu(v UIMenu) {
+	o.ID.Send(selSetMenu, v.ID)
+}
+
 // PointerInteractionEnabled — Enables this button's built-in pointer interaction.
 func (o UIButton) PointerInteractionEnabled() bool {
 	return objc.Send[bool](o.ID, selIsPointerInteractionEnabled)
@@ -151,6 +161,11 @@ func (o UIButton) ImageRectForContentRect(contentRect CGRect) CGRect {
 // InitWithFrame calls -[UIButton initWithFrame:].
 func (o UIButton) InitWithFrame(frame CGRect) UIButton {
 	return UIButton{o.ID.Send(selInitWithFrame, frame)}
+}
+
+// InitWithFramePrimaryAction — Initializes a custom button, registers primaryAction for the UIControlEventPrimaryActionTriggered control event, and uses primaryAction's title & image as the button's title & image.
+func (o UIButton) InitWithFramePrimaryAction(frame CGRect, primaryAction UIAction) UIButton {
+	return UIButton{o.ID.Send(selInitWithFramePrimaryAction, frame, primaryAction.ID)}
 }
 
 // SetBackgroundImageForState calls -[UIButton setBackgroundImage:forState:].
@@ -213,7 +228,17 @@ func (c UIButtonClass) ButtonWithType(buttonType UIButtonType) UIButton {
 	return UIButton{objc.ID(c.Class).Send(selButtonWithType, int(buttonType))}
 }
 
+// ButtonWithTypePrimaryAction — Creates a button of the given type, registers primaryAction for the UIControlEventPrimaryActionTriggered control event, and if appropriate uses primaryAction's title & image as the button's title & image.
+func (c UIButtonClass) ButtonWithTypePrimaryAction(buttonType UIButtonType, primaryAction UIAction) UIButton {
+	return UIButton{objc.ID(c.Class).Send(selButtonWithTypePrimaryAction, int(buttonType), primaryAction.ID)}
+}
+
 // SystemButtonWithImageTargetAction calls +[UIButton systemButtonWithImage:target:action:].
 func (c UIButtonClass) SystemButtonWithImageTargetAction(image UIImage, target objc.ID, action objc.SEL) UIButton {
 	return UIButton{objc.ID(c.Class).Send(selSystemButtonWithImageTargetAction, image.ID, target, action)}
+}
+
+// SystemButtonWithPrimaryAction — Creates a system button, registers primaryAction for the UIControlEventPrimaryActionTriggered control event, and uses primaryAction's title & image as the button's title & image.
+func (c UIButtonClass) SystemButtonWithPrimaryAction(primaryAction UIAction) UIButton {
+	return UIButton{objc.ID(c.Class).Send(selSystemButtonWithPrimaryAction, primaryAction.ID)}
 }

@@ -401,3 +401,11 @@ only after its original update/store shape and the iOS/TUI runtime gates pass.
 `WATA-IOS-NATIVE-ACTION-CALLBACK` reports the direct native `func(int)`
 projection failure; contacts use a registered trampoline address in the generic
 target/action adapter. The marker is in `phonecontacts.scala`.
+
+`WATA-IOS-MODULE-INIT-CALL-CYCLE` marks PhoneThread's inline atomic initializer;
+restore its pure empty() helper call only when the original initialization shape
+builds without a Go cycle. `WATA-IOS-NATIVE-STRUCT-SLICE-TYPE` marks the native
+menu's two-record marshalling helper: restore Slice[MenuItem] and delete
+SetActionMenuPair after the consumer emits the qualified native element type.
+PhonePlayback.without rebuilds the suffix under WATA-CLIENT-LIST-CARRIER-CONSUMERS;
+restore the direct List tail together with that ticket's other original shapes.

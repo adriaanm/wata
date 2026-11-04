@@ -58,6 +58,14 @@ object iosui:
     override def toString: String = go.native
   @go.name("AssertMainThread") def assertMainThread(): Unit = ???
   @go.name("NewActionTarget") def newActionTarget(name: String, action: go.Uintptr): ActionTarget = ???
+  @go.name("AllocPressButtonAsView") def allocPressButtonAsView(target: ActionTarget): uikit.UIView = ???
+  @go.name("SetControlSelected") def setControlSelected(v: uikit.UIView, selected: Boolean): Unit = ???
+  @go.name("AllocButtonAsView") def allocButtonAsView(): uikit.UIView = ???
+  @go.name("ButtonTitleAsView") def buttonTitleAsView(v: uikit.UIView): uikit.UIView = ???
+  @go.name("AsButton") def asButton(v: uikit.UIView): uikit.UIButton = ???
+  @go.name("AddClick") def addClick(v: uikit.UIView, target: ActionTarget, tag: scala.Int): Unit = ???
+  @go.name("AddPressEdges") def addPressEdges(v: uikit.UIView, target: ActionTarget, tag: scala.Int): Unit = ???
+  @go.name("SendControlEvent") def sendControlEvent(v: uikit.UIView, event: scala.Int): Unit = ???
   @go.name("AllocActionView") def allocActionView(target: ActionTarget): uikit.UIView = ???
   @go.name("InvokeTap") def invokeTap(v: uikit.UIView, target: ActionTarget): Unit = ???
   @go.name("AddTap") def addTap(v: uikit.UIView, target: ActionTarget, tag: scala.Int): Unit = ???
@@ -65,6 +73,17 @@ object iosui:
   @go.name("AsScroll") def asScroll(v: uikit.UIView): uikit.UIScrollView = ???
   @go.name("AsObject") def asObject(v: uikit.UIView): uikit.NSObject = ???
   @go.name("ReleaseView") def releaseView(v: uikit.UIView): Unit = ???
+
+  case class MenuItem(@go.name("Title") title: String,
+      @go.name("Tag") tag: scala.Int, @go.name("Destructive") destructive: Boolean):
+    override def toString: String = go.native
+  // WORKAROUND [WATA-IOS-NATIVE-STRUCT-SLICE-TYPE]: restore the Slice[MenuItem]
+  // facade when its generic element uses the bound imported Go type.
+  @go.name("SetActionMenuPair") def setActionMenuPair(button: uikit.UIView, callback: go.Uintptr,
+    first: MenuItem, second: MenuItem): Unit = ???
+  @go.name("InvokeMenuAction") def invokeMenuAction(button: uikit.UIView, index: scala.Int): Unit = ???
+  @go.name("MenuActionTitle") def menuActionTitle(button: uikit.UIView, index: scala.Int): String = ???
+  @go.name("RetainView") def retainView(v: uikit.UIView): Unit = ???
 
 /** `go.iosshell` — the UIKit shell (go-pkgs/iosshell): UIApplicationMain
  *  ownership, the synthesized delegate, the window and the root container.

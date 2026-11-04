@@ -65,6 +65,7 @@ case class ActReceipt(roomId: String, eventId: String) extends Action
 /** roomId "" -> resolve/create the DM room for contactId first. */
 case class ActSendVoice(roomId: String, contactId: String, ogg: Bytes, durationMs: Long) extends Action
 case class ActPlay(mxcUrl: String) extends Action
+case class ActPlayTagged(mxcUrl: String, token: String) extends Action
 case class ActSetName(name: String) extends Action
 case class ActRedact(roomId: String, eventId: String) extends Action
 /** toggle the server's favorite marker on one message (plan 0019): keeps it
@@ -89,6 +90,7 @@ case class EvSendFailed(txnId: Int) extends UiEvent
  *  network answer); false = the bytes were fine but there is nothing to play
  *  them through (no audio thread wired up, or the device's audio is broken). */
 case class EvPlaybackError(fetchFailed: Boolean) extends UiEvent
+case class EvPlaybackErrorTagged(token: String, fetchFailed: Boolean) extends UiEvent
 /** the outbox changed: the conversation keys with something still queued, and
  *  the ones that lost a message for good. The UI's marker state — pushed as an
  *  event because a device that cannot reach the server publishes no snapshots,
@@ -279,6 +281,7 @@ object Runtime:
   def dropped(c: MatrixClient, a: Action): Unit = a match
     case _: ActSendVoice => sendFailEvent(c)
     case _: ActPlay      => playFailEvent(c)
+    case p: ActPlayTagged => playbackTaggedFailure(c, p.token, true)
     case _               => ()
 
   def sendFailEvent(c: MatrixClient): Unit =
@@ -651,6 +654,7 @@ object Runtime:
     case r: ActReceipt  => execReceipt(hs, r)
     case m: ActSendVoice => execSendVoice(c, hs, m)
     case d: ActPlay     => execPlay(c, hs, d)
+    case p: ActPlayTagged => execPlayTagged(c, hs, p)
     case n: ActSetName  => execSetName(hs, selfUid, n)
     case x: ActRedact   => execRedact(hs, x)
     case f: ActFavorite => execFavorite(hs, f)
@@ -698,6 +702,20 @@ object Runtime:
       c.audioCmds.trySend(AcPlay(Bytes.fromRawString(resp.body)))
       ()
     else c.events.send(EvPlaybackError(false))
+    true
+
+  def playbackTaggedFailure(c: MatrixClient, token: String, fetch: Boolean): Unit =
+    val queued = c.events.trySend(EvPlaybackErrorTagged(token, fetch))
+    ()
+
+  /** Tagged callers receive the same request identity on every failure path. */
+  def execPlayTagged(c: MatrixClient, hs: Hs, d: ActPlayTagged): Boolean =
+    val resp = MatrixHttp.downloadMedia(hs, d.mxcUrl)
+    if resp.status != 200 then playbackTaggedFailure(c, d.token, true)
+    else if c.audioEnabled then
+      if !c.audioCmds.trySend(AcPlayTagged(Bytes.fromRawString(resp.body), d.token)) then
+        playbackTaggedFailure(c, d.token, false)
+    else playbackTaggedFailure(c, d.token, false)
     true
 
   def execSetName(hs: Hs, selfUid: String, n: ActSetName): Boolean =

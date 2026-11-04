@@ -74,11 +74,20 @@ EXPECT = [
     r"native contacts tap key=",
     r"screen conversation",
     r"paint conversation lit=[1-9]",
+    r"native thread rows=[1-9]",
+    r"native thread paused key=",
+    r"native thread resumed key=",
+    r"native thread receipt confirmed key=",
+    r"native thread recording level=[1-9]",
+    r"native thread record-send done",
+    r"native thread favourite confirmed key=",
+    r"native thread delete confirmed key=",
+    r"native thread message-actions done",
     simrun.NOTED_RE,
 ]
 # the arrival is the success terminator; the failure lines end the run early so
 # a broken login does not sit out the watchdog.
-DONE_RES = (r"paint conversation lit=[1-9]", r"login failed", r"rejected", r"wata-ios: ")
+DONE_RES = (r"native thread message-actions done", r"login failed", r"rejected", r"wata-ios: ")
 
 
 def build_env():
@@ -162,6 +171,7 @@ def main():
     os.environ["SIMCTL_CHILD_WATA_MAC_AUDIO"] = "fake"
 
     os.environ["SIMCTL_CHILD_WATA_IOS_SMOKE_TAP"] = "1"
+    os.environ["SIMCTL_CHILD_WATA_IOS_SMOKE_THREAD"] = "1"
 
     sent = {"ok": False, "at": None, "arrived": None}
     # the arrival line ENDS the run, and it lands before the sending tui has
@@ -205,7 +215,8 @@ def main():
             sys.exit(1)
         print("ios-smoke: PASS — wata-ios booted in the simulator, painted "
               "the boot screen, logged in, painted native contacts, saw "
-              "bob's message over sync and opened its conversation via a native tap")
+              "bob's message over sync, played/paused/resumed it, confirmed its receipt, "
+              "then recorded and sent through the native talk button")
     finally:
         simrun.shutdown(sc, udid)
         stop_server(proc, log)

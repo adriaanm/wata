@@ -948,3 +948,14 @@ touching the surrounding code, not as work owed.
   oversight, but it does mean nothing stops a caller from passing an
   event id where a room id is expected; nothing in the reviewed code
   actually does this, but the type system provides no defense.
+
+## Tagged playback requests
+
+`ActPlayTagged`, `AcPlayTagged` and tagged completion/error events preserve an
+opaque caller token across download, decode and playback. Runtime reports the
+same token on failed download, unavailable audio and a full audio-command queue.
+The shared audio thread returns it on decode/player failure and successful
+completion. Existing untagged variants keep their behavior. A token identifies
+one request; a media URL can serve several requests and cannot replace it. The
+phone uses tokens to attach progress and send a receipt for the clip that actually
+completed. Framebuffer audio accepts the tagged signature without interpreting it.

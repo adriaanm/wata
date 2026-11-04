@@ -19,6 +19,8 @@ case class AcRecordStart() extends AudioCmd
 case class AcRecordStop() extends AudioCmd
 /** play an Ogg/Opus buffer (the Matrix-receive path). */
 case class AcPlay(ogg: Bytes) extends AudioCmd
+/** The token identifies one request, independently of the media's content. */
+case class AcPlayTagged(ogg: Bytes, token: String) extends AudioCmd
 case class AcStopPlayback() extends AudioCmd
 /** record 2s + play back through the speaker (settings echo test). */
 case class AcEchoTest() extends AudioCmd
@@ -42,6 +44,8 @@ case class AeRecordingError() extends AudioEvt
  *  ticking, so the meter doubles as a liveness signal (plan 0042). */
 case class AeCaptureLevel(level: Int) extends AudioEvt
 case class AePlaybackDone() extends AudioEvt
+case class AePlaybackDoneTagged(token: String) extends AudioEvt
+case class AePlaybackErrorTagged(token: String) extends AudioEvt
 case class AePlaybackError() extends AudioEvt
 case class AeEchoRecording() extends AudioEvt
 case class AeEchoPlaying() extends AudioEvt

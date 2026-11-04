@@ -70,6 +70,7 @@ object AudioThread:
     case _: AcRecordStart  => doRecord(cmds, evts)
     case _: AcRecordStop   => true // handled inside doRecord
     case p: AcPlay         => doPlay(cmds, evts, p.ogg)
+    case p: AcPlayTagged   => doPlayTagged(cmds, evts, p.ogg, p.token)
     case _: AcStopPlayback => true // handled inside doPlay
     case _: AcEchoTest     => doEcho(evts)
     case _: AcChime        => Chirp.play(); true
@@ -217,19 +218,22 @@ object AudioThread:
    *  the log say which kind of failure this is: healed on the retry means
    *  transient, failed twice means the media or the format is genuinely bad. */
   def doPlay(cmds: sgo.Chan[AudioCmd], evts: sgo.Chan[AudioEvt], ogg: Bytes): Boolean =
-    var code = tryPlay(cmds, evts, ogg, false)
-    if code == -1 then code = tryPlay(cmds, evts, ogg, true)
+    doPlayTagged(cmds, evts, ogg, "")
+
+  def doPlayTagged(cmds: sgo.Chan[AudioCmd], evts: sgo.Chan[AudioEvt],
+      ogg: Bytes, token: String): Boolean =
+    var code = tryPlay(cmds, evts, ogg, token, false)
+    if code == -1 then code = tryPlay(cmds, evts, ogg, token, true)
     if code == -1 then
-      evts.trySend(AePlaybackError())
-      ()
+      playbackError(evts, token)
     code != CodeQuit
 
   /** one decode+play attempt; -1 = the decoder tier threw. */
   def tryPlay(cmds: sgo.Chan[AudioCmd], evts: sgo.Chan[AudioEvt], ogg: Bytes,
-              isRetry: Boolean): Int =
+              token: String, isRetry: Boolean): Int =
     var code = 0
     try
-      val c = playSession(cmds, evts, ogg)
+      val c = playSession(cmds, evts, ogg, token)
       code = c
     catch
       case e: sgo.GoError =>
@@ -240,11 +244,11 @@ object AudioThread:
 
   /** decoder tier: close-and-rethrow. */
   def playSession(cmds: sgo.Chan[AudioCmd], evts: sgo.Chan[AudioEvt],
-                  ogg: Bytes): Int throws sgo.GoError =
+                  ogg: Bytes, token: String): Int throws sgo.GoError =
     val dec = go.audio.newDecoder()
     var code = 0
     try
-      val c = playDec(cmds, evts, ogg, dec)
+      val c = playDec(cmds, evts, ogg, dec, token)
       code = c
     catch
       case e: sgo.GoError =>
@@ -257,7 +261,7 @@ object AudioThread:
    *  whole pcm to the verified-discipline playMessage. A stop mid-decode
    *  still plays the decoded prefix; quit plays nothing. */
   def playDec(cmds: sgo.Chan[AudioCmd], evts: sgo.Chan[AudioEvt],
-              ogg: Bytes, dec: go.audio.Decoder): Int throws sgo.GoError =
+              ogg: Bytes, dec: go.audio.Decoder, token: String): Int throws sgo.GoError =
     val pcmB = new BytesBuilder
     var code = 0
     var cur = Ogg.readFrames(ogg)
@@ -275,25 +279,32 @@ object AudioThread:
             pcmB.addBytes(GoBytes.toPortable(pcm))
             cur = t
           case Nil => going = false
-    if code == CodeDone then playPcm(evts, pcmB.result())
+    if code == CodeDone then playPcmTagged(evts, pcmB.result(), token)
     code
 
   /** playback boundary: `playMessage` failure becomes `AePlaybackError`. */
   def playPcm(evts: sgo.Chan[AudioEvt], pcm: Bytes): Unit =
+    playPcmTagged(evts, pcm, "")
+
+  def playPcmTagged(evts: sgo.Chan[AudioEvt], pcm: Bytes, token: String): Unit =
     var ok = true
     try
-      val n = go.audio.playMessage(GoBytes.fromPortable(pcm), PlayVol)
+      val n = go.audio.playMessageTagged(GoBytes.fromPortable(pcm), PlayVol, token)
       ok = n >= 0
     catch
       case e: sgo.GoError =>
         println("audio: playback failed: " + e.getMessage)
         ok = false
     if ok then
-      evts.trySend(AePlaybackDone())
+      val event: AudioEvt = if token == "" then AePlaybackDone() else AePlaybackDoneTagged(token)
+      evts.trySend(event)
       ()
-    else
-      evts.trySend(AePlaybackError())
-      ()
+    else playbackError(evts, token)
+
+  def playbackError(evts: sgo.Chan[AudioEvt], token: String): Unit =
+    val event: AudioEvt = if token == "" then AePlaybackError() else AePlaybackErrorTagged(token)
+    evts.trySend(event)
+    ()
 
   // ---- echo test (record 2s -> Ogg -> decode -> play) --------------------------
 

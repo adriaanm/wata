@@ -44,6 +44,23 @@ generator should learn or a decl the allowlist should stop asking for.
 - `NSArray` `sortedArrayWithOptions:usingComparator:` — no Go mapping for 'NSSortOptions'
 - `NSArray` `subarrayWithRange:` — struct _NSRange passed by value is not on the allowlist (add it to structs)
 - `NSArray` `writeToURL:error:` — NSURL is not on the allowlist (add it to classes or opaque)
+- `NSMutableArray` `applyDifference:` — NSOrderedCollectionDifference is not on the allowlist (add it to classes or opaque)
+- `NSMutableArray` `arrayWithContentsOfURL:` — NSURL is not on the allowlist (add it to classes or opaque)
+- `NSMutableArray` `filterUsingPredicate:` — NSPredicate is not on the allowlist (add it to classes or opaque)
+- `NSMutableArray` `initWithCoder:` — NSCoder is not on the allowlist (add it to classes or opaque)
+- `NSMutableArray` `initWithContentsOfURL:` — NSURL is not on the allowlist (add it to classes or opaque)
+- `NSMutableArray` `insertObjects:atIndexes:` — NSIndexSet is not on the allowlist (add it to classes or opaque)
+- `NSMutableArray` `removeObject:inRange:` — struct _NSRange passed by value is not on the allowlist (add it to structs)
+- `NSMutableArray` `removeObjectIdenticalTo:inRange:` — struct _NSRange passed by value is not on the allowlist (add it to structs)
+- `NSMutableArray` `removeObjectsAtIndexes:` — NSIndexSet is not on the allowlist (add it to classes or opaque)
+- `NSMutableArray` `removeObjectsFromIndices:numIndices:` — NSUInteger is not on the allowlist (add it to classes or opaque)
+- `NSMutableArray` `removeObjectsInRange:` — struct _NSRange passed by value is not on the allowlist (add it to structs)
+- `NSMutableArray` `replaceObjectsAtIndexes:withObjects:` — NSIndexSet is not on the allowlist (add it to classes or opaque)
+- `NSMutableArray` `replaceObjectsInRange:withObjectsFromArray:` — struct _NSRange passed by value is not on the allowlist (add it to structs)
+- `NSMutableArray` `replaceObjectsInRange:withObjectsFromArray:range:` — struct _NSRange passed by value is not on the allowlist (add it to structs)
+- `NSMutableArray` `sortUsingComparator:` — no Go mapping for 'NSComparisonResult'
+- `NSMutableArray` `sortUsingFunction:context:` — no Go mapping for 'NSInteger (* _Nonnull)(ObjectType _Nonnull, ObjectType _Nonnull, void * _Nullable)'
+- `NSMutableArray` `sortWithOptions:usingComparator:` — no Go mapping for 'NSSortOptions'
 - `NSObject` `@property accessibilityActivateBlock` — block-typed property
 - `NSObject` `@property accessibilityActivationPointBlock` — struct in a block signature
 - `NSObject` `@property accessibilityAttributedHint` — NSAttributedString is not on the allowlist (add it to classes or opaque)
@@ -108,8 +125,6 @@ generator should learn or a decl the allowlist should stop asking for.
 - `NSObject` `keyPathsForValuesAffectingValueForKey:` — NSSet is not on the allowlist (add it to classes or opaque)
 - `NSObject` `methodForSelector:` — no Go mapping for 'IMP'
 - `NSObject` `methodSignatureForSelector:` — NSMethodSignature is not on the allowlist (add it to classes or opaque)
-- `NSObject` `mutableArrayValueForKey:` — NSMutableArray is not on the allowlist (add it to classes or opaque)
-- `NSObject` `mutableArrayValueForKeyPath:` — NSMutableArray is not on the allowlist (add it to classes or opaque)
 - `NSObject` `mutableCopyWithZone:` — no Go mapping for 'struct _NSZone *'
 - `NSObject` `mutableOrderedSetValueForKey:` — NSMutableOrderedSet is not on the allowlist (add it to classes or opaque)
 - `NSObject` `mutableOrderedSetValueForKeyPath:` — NSMutableOrderedSet is not on the allowlist (add it to classes or opaque)
@@ -127,6 +142,8 @@ generator should learn or a decl the allowlist should stop asking for.
 - `NSObject` `validateValue:forKeyPath:error:` — id is not on the allowlist (add it to classes or opaque)
 - `NSObject` `willChange:valuesAtIndexes:forKey:` — no Go mapping for 'NSKeyValueChange'
 - `NSObject` `willChangeValueForKey:withSetMutation:usingObjects:` — no Go mapping for 'NSKeyValueSetMutationKind'
+- `UIAction` `@property state` — no Go mapping for 'UIMenuElementState'
+- `UIAction` `captureTextFromCameraActionForResponder:identifier:` — UIResponder is not on the allowlist (add it to classes or opaque)
 - `UIApplication` `@property applicationState` — no Go mapping for 'UIApplicationState'
 - `UIApplication` `@property backgroundRefreshStatus` — no Go mapping for 'UIBackgroundRefreshStatus'
 - `UIApplication` `@property connectedScenes` — NSSet is not on the allowlist (add it to classes or opaque)
@@ -159,19 +176,15 @@ generator should learn or a decl the allowlist should stop asking for.
 - `UIButton` `@property configurationUpdateHandler` — block-typed property
 - `UIButton` `@property currentAttributedTitle` — NSAttributedString is not on the allowlist (add it to classes or opaque)
 - `UIButton` `@property currentPreferredSymbolConfiguration` — UIImageSymbolConfiguration is not on the allowlist (add it to classes or opaque)
-- `UIButton` `@property menu` — UIMenu is not on the allowlist (add it to classes or opaque)
 - `UIButton` `@property pointerStyleProvider` — UIPointerStyle is not on the allowlist (add it to classes or opaque)
 - `UIButton` `@property preferredMenuElementOrder` — no Go mapping for 'UIContextMenuConfigurationElementOrder'
 - `UIButton` `@property role` — no Go mapping for 'UIButtonRole'
 - `UIButton` `attributedTitleForState:` — NSAttributedString is not on the allowlist (add it to classes or opaque)
 - `UIButton` `buttonWithConfiguration:primaryAction:` — UIButtonConfiguration is not on the allowlist (add it to classes or opaque)
-- `UIButton` `buttonWithType:primaryAction:` — UIAction is not on the allowlist (add it to classes or opaque)
 - `UIButton` `initWithCoder:` — NSCoder is not on the allowlist (add it to classes or opaque)
-- `UIButton` `initWithFrame:primaryAction:` — UIAction is not on the allowlist (add it to classes or opaque)
 - `UIButton` `preferredSymbolConfigurationForImageInState:` — UIImageSymbolConfiguration is not on the allowlist (add it to classes or opaque)
 - `UIButton` `setAttributedTitle:forState:` — NSAttributedString is not on the allowlist (add it to classes or opaque)
 - `UIButton` `setPreferredSymbolConfiguration:forImageInState:` — UIImageSymbolConfiguration is not on the allowlist (add it to classes or opaque)
-- `UIButton` `systemButtonWithPrimaryAction:` — UIAction is not on the allowlist (add it to classes or opaque)
 - `UIColor` `@property CGColor` — no Go mapping for 'CGColorRef _Nonnull'
 - `UIColor` `@property CIColor` — CIColor is not on the allowlist (add it to classes or opaque)
 - `UIColor` `CGColor` — no Go mapping for 'CGColorRef _Nonnull'
@@ -193,7 +206,6 @@ generator should learn or a decl the allowlist should stop asking for.
 - `UIControl` `@property contextMenuInteraction` — UIContextMenuInteraction is not on the allowlist (add it to classes or opaque)
 - `UIControl` `@property effectiveContentHorizontalAlignment` — no Go mapping for 'UIControlContentHorizontalAlignment'
 - `UIControl` `@property toolTipInteraction` — UIToolTipInteraction is not on the allowlist (add it to classes or opaque)
-- `UIControl` `addAction:forControlEvents:` — UIAction is not on the allowlist (add it to classes or opaque)
 - `UIControl` `beginTrackingWithTouch:withEvent:` — UITouch is not on the allowlist (add it to classes or opaque)
 - `UIControl` `cancelTrackingWithEvent:` — UIEvent is not on the allowlist (add it to classes or opaque)
 - `UIControl` `contextMenuInteraction:configurationForMenuAtLocation:` — UIContextMenuInteraction is not on the allowlist (add it to classes or opaque)
@@ -203,12 +215,9 @@ generator should learn or a decl the allowlist should stop asking for.
 - `UIControl` `contextMenuInteraction:willEndForConfiguration:animator:` — UIContextMenuInteraction is not on the allowlist (add it to classes or opaque)
 - `UIControl` `continueTrackingWithTouch:withEvent:` — UITouch is not on the allowlist (add it to classes or opaque)
 - `UIControl` `endTrackingWithTouch:withEvent:` — UITouch is not on the allowlist (add it to classes or opaque)
-- `UIControl` `enumerateEventHandlers:` — UIAction is not on the allowlist (add it to classes or opaque)
+- `UIControl` `enumerateEventHandlers:` — BOOL is not on the allowlist (add it to classes or opaque)
 - `UIControl` `initWithCoder:` — NSCoder is not on the allowlist (add it to classes or opaque)
-- `UIControl` `initWithFrame:primaryAction:` — UIAction is not on the allowlist (add it to classes or opaque)
 - `UIControl` `menuAttachmentPointForConfiguration:` — UIContextMenuConfiguration is not on the allowlist (add it to classes or opaque)
-- `UIControl` `removeAction:forControlEvents:` — UIAction is not on the allowlist (add it to classes or opaque)
-- `UIControl` `sendAction:` — UIAction is not on the allowlist (add it to classes or opaque)
 - `UIControl` `sendAction:to:forEvent:` — UIEvent is not on the allowlist (add it to classes or opaque)
 - `UIFont` `@property fontDescriptor` — UIFontDescriptor is not on the allowlist (add it to classes or opaque)
 - `UIFont` `fontWithDescriptor:size:` — UIFontDescriptor is not on the allowlist (add it to classes or opaque)
@@ -282,13 +291,17 @@ generator should learn or a decl the allowlist should stop asking for.
 - `UIImageView` `setSymbolImage:withContentTransition:` — NSSymbolContentTransition is not on the allowlist (add it to classes or opaque)
 - `UIImageView` `setSymbolImage:withContentTransition:options:` — NSSymbolContentTransition is not on the allowlist (add it to classes or opaque)
 - `UIImageView` `setSymbolImage:withContentTransition:options:completion:` — NSSymbolContentTransition is not on the allowlist (add it to classes or opaque)
-- `UIImpactFeedbackGenerator` `feedbackGeneratorWithStyle:forView:` — no Go mapping for 'UIImpactFeedbackStyle'
 - `UILabel` `@property attributedText` — NSAttributedString is not on the allowlist (add it to classes or opaque)
 - `UILabel` `@property baselineAdjustment` — no Go mapping for 'UIBaselineAdjustment'
 - `UILabel` `@property lineBreakMode` — no Go mapping for 'NSLineBreakMode'
 - `UILabel` `@property lineBreakStrategy` — no Go mapping for 'NSLineBreakStrategy'
 - `UILabel` `@property preferredVibrancy` — no Go mapping for 'UILabelVibrancy'
 - `UILabel` `@property textAlignment` — no Go mapping for 'NSTextAlignment'
+- `UIMenu` `@property displayPreferences` — UIMenuDisplayPreferences is not on the allowlist (add it to classes or opaque)
+- `UIMenu` `@property options` — no Go mapping for 'UIMenuOptions'
+- `UIMenu` `@property preferredElementSize` — no Go mapping for 'UIMenuElementSize'
+- `UIMenu` `initWithCoder:` — NSCoder is not on the allowlist (add it to classes or opaque)
+- `UIMenu` `menuWithTitle:image:identifier:options:children:` — no Go mapping for 'UIMenuOptions'
 - `UIScreen` `@property coordinateSpace` — no Go mapping for 'API_AVAILABLE id<UICoordinateSpace>'
 - `UIScreen` `@property currentMode` — UIScreenMode is not on the allowlist (add it to classes or opaque)
 - `UIScreen` `@property fixedCoordinateSpace` — no Go mapping for 'API_AVAILABLE id<UICoordinateSpace>'

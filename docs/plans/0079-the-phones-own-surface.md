@@ -201,9 +201,15 @@ carry a playback generation, native progress reads AVAudioTime's sample clock,
 pause preserves the buffer/watchdog budget, and intentional stop returns an
 error rather than successful consumption. The backend suite passes with the
 race detector. The native quiet-tone probe confirms a frozen paused sample
-clock, resume, cancellation and subsequent playback. The conversation has not
-yet consumed that seam. Native conversation UI, chrome and copied-file retirement
-remain open.
+clock, resume, cancellation and subsequent playback. The native conversation now consumes that seam through unique tagged requests.
+Native duration bars, delivery/stamps, measured progress, pause/resume, Talk with
+recording levels and native favourite/delete menus are implemented. Simulator
+hierarchy, accessibility and retained-menu tests pass at standard and maximum
+text sizes. The live gate verifies inbound playback, pause/resume, sync-confirmed
+heard receipt and recording/send. All ten client checks pass; framebuffer golden
+and all 32 UI scenarios remain byte-identical. Native chrome, retained-stage
+retirement and copied-file cleanup remain open. Device PushToTalk and haptics
+remain hardware checks.
 
 ## Out of scope
 

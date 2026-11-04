@@ -64,6 +64,27 @@ const (
 	UIControlStateReserved    UIControlState = 4278190080
 )
 
+// UIImpactFeedbackStyle is the ObjC enum UIImpactFeedbackStyle (long).
+type UIImpactFeedbackStyle int
+
+const (
+	UIImpactFeedbackStyleLight  UIImpactFeedbackStyle = 0
+	UIImpactFeedbackStyleMedium UIImpactFeedbackStyle = 1
+	UIImpactFeedbackStyleHeavy  UIImpactFeedbackStyle = 2
+	UIImpactFeedbackStyleSoft   UIImpactFeedbackStyle = 3
+	UIImpactFeedbackStyleRigid  UIImpactFeedbackStyle = 4
+)
+
+// UIMenuElementAttributes is the ObjC enum UIMenuElementAttributes (unsigned long).
+type UIMenuElementAttributes uint
+
+const (
+	UIMenuElementAttributesDisabled           UIMenuElementAttributes = 1
+	UIMenuElementAttributesDestructive        UIMenuElementAttributes = 2
+	UIMenuElementAttributesHidden             UIMenuElementAttributes = 4
+	UIMenuElementAttributesKeepsMenuPresented UIMenuElementAttributes = 8
+)
+
 // UIViewContentMode is the ObjC enum UIViewContentMode (long).
 type UIViewContentMode int
 

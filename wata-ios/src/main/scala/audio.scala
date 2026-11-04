@@ -73,6 +73,9 @@ object audio:
    *  would drop the error). */
   def playMessage(pcm: go.Bytes, vol: scala.Int): scala.Int throws sgo.GoError = ???
 
+  /** Preserve an opaque playback-request token for native progress and controls. */
+  def playMessageTagged(pcm: go.Bytes, vol: scala.Int, token: String): scala.Int throws sgo.GoError = ???
+
   /** the previous playMessage's pacing numbers (diagnostics line). */
   def playStats(): String = ???
 

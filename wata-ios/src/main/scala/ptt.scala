@@ -310,7 +310,8 @@ object PttChan:
     if out == "?" then "" else out
 
   def key(st: PumpSt, ctx: FrameCtx, ks: KeyState): PumpSt =
-    Pump.withWata(st, WataLogic.handleInput(st.wata, KPtt(), ks, ctx))
+    val prepared = if Shell.isPressed(ks) then PhonePlayback.cancel(st) else st
+    Pump.withWata(prepared, WataLogic.handleInput(prepared.wata, KPtt(), ks, ctx))
 
   // ---- keeping the channel joined ---------------------------------------------
 
@@ -465,8 +466,7 @@ object PttChan:
            nowMs: Long): PumpSt =
     queueC.set(PlayQ.start(queueC.get(), nowMs))
     var out = Pump.openRoom(st, ctx, m.room)
-    Runtime.sendAction(h.client, ActPlay(url))
-    out = Pump.withWata(out, WataLogic.withPlaying(out.wata, true, m.room, m.event))
+    out = PhonePlayback.request(out, h.client, m.room, m.event, url)
     println("ptt: playing " + m.event + PlayQ.behind(queueC.get()))
     out
 

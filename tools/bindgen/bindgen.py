@@ -141,6 +141,7 @@ class Target:
     structs: list[str] = field(default_factory=list)
     frameworks: list[str] = field(default_factory=list)
     category_filters: dict[str, list[str]] = field(default_factory=dict)
+    deprecated_methods: dict[str, list[str]] = field(default_factory=dict)
 
     @staticmethod
     def load(d: dict) -> "Target":
@@ -157,6 +158,7 @@ class Target:
             structs=sorted(d.get("structs", [])),
             frameworks=d.get("frameworks", []),
             category_filters=d.get("category_filters", {}),
+            deprecated_methods=d.get("deprecated_methods", {}),
         )
 
 
@@ -297,11 +299,12 @@ def _has(node: dict, kind: str) -> bool:
     return any(c.get("kind") == kind for c in _children(node))
 
 
-def _skip(node: dict, docs: "DocIndex") -> bool:
+def _skip(node: dict, docs: "DocIndex", allow_deprecated: bool = False) -> bool:
     """Deprecated declarations are not worth binding; NS_UNAVAILABLE is handled
     separately, because a refusal there would be noise."""
     return bool(
-        node.get("isImplicit") or _has(node, "DeprecatedAttr") or _availability_deprecated(node, docs)
+        node.get("isImplicit") or (not allow_deprecated and
+            (_has(node, "DeprecatedAttr") or _availability_deprecated(node, docs)))
     )
 
 
@@ -366,7 +369,8 @@ def _method(node: dict, docs: DocIndex) -> Method:
     )
 
 
-def collect_class(nodes: list[dict], name: str, docs: DocIndex) -> Class:
+def collect_class(nodes: list[dict], name: str, docs: DocIndex,
+                  deprecated_methods: list[str] | None = None) -> Class:
     """Everything the dump says about class `name`, merged and deduplicated."""
     cls = Class(name=name, super="NSObject")
     seen_methods: set[tuple[bool, str]] = set()
@@ -380,7 +384,7 @@ def collect_class(nodes: list[dict], name: str, docs: DocIndex) -> Class:
         members = [node] if node.get("kind") == "ObjCMethodDecl" else _children(node)
         for c in members:
             kind = c.get("kind")
-            if kind == "ObjCMethodDecl" and not _skip(c, docs):
+            if kind == "ObjCMethodDecl" and not _skip(c, docs, c["name"] in (deprecated_methods or [])):
                 key = (bool(c.get("instance")), c["name"])
                 if key in seen_methods:
                     continue
@@ -526,7 +530,7 @@ def load(target: Target, umbrella: Path, docs: DocIndex) -> dict:
                 ir["structs"].append(_asdict(st))
                 continue
             if kind == "class":
-                cls = collect_class(nodes, name, docs)
+                cls = collect_class(nodes, name, docs, target.deprecated_methods.get(name))
                 if not cls.methods and not cls.props and name not in target.opaque:
                     raise SystemExit(f"bindgen: class {name!r} has no members in the {target.sdk} SDK")
                 if name in target.opaque:

@@ -311,6 +311,17 @@ class AvailabilityDeprecation(unittest.TestCase):
         self.assertFalse(B._skip(self.node("/nonexistent/x.h", "API_DEPRECATED"), B.DocIndex()))
 
 
+class DeprecatedOptIn(unittest.TestCase):
+    def test_only_named_deprecated_method_is_kept(self) -> None:
+        def method(name):
+            return {"kind": "ObjCMethodDecl", "name": name, "instance": True,
+                "returnType": {"qualType": "void"}, "inner": [{"kind": "DeprecatedAttr"}]}
+        nodes = [{"kind": "ObjCInterfaceDecl", "name": "WFOne", "inner": [method("needed"), method("old")]}]
+        self.assertEqual(B.collect_class(nodes, "WFOne", B.DocIndex()).methods, [])
+        kept = B.collect_class(nodes, "WFOne", B.DocIndex(), ["needed"])
+        self.assertEqual([m.sel for m in kept.methods], ["needed"])
+
+
 class SelectorCollisions(unittest.TestCase):
     """Two selectors whose Go var names coincide (`setNeedsDisplay` vs
     `setNeedsDisplay:`) would emit a package that does not compile; generation

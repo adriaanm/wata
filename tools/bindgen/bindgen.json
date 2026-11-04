@@ -162,13 +162,18 @@
         "UITapGestureRecognizer",
         "UIImpactFeedbackGenerator",
         "UIFontMetrics",
-        "NSObject"
+        "NSObject",
+        "UIAction",
+        "UIMenu",
+        "NSMutableArray"
       ],
       "enums": [
         "UIViewContentMode",
         "UIControlState",
         "UIControlEvents",
-        "UIButtonType"
+        "UIButtonType",
+        "UIImpactFeedbackStyle",
+        "UIMenuElementAttributes"
       ],
       "structs": [
         "CGPoint",
@@ -180,11 +185,17 @@
       "opaque": [
         "NSData",
         "NSDictionary",
-        "UIViewController"
+        "UIViewController",
+        "UIMenuElement"
       ],
       "category_filters": {
         "NSObject": [
           "UIAccessibility"
+        ]
+      },
+      "deprecated_methods": {
+        "UIImpactFeedbackGenerator": [
+          "initWithStyle:"
         ]
       }
     },

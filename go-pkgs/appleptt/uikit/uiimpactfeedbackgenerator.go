@@ -46,3 +46,13 @@ func (o UIImpactFeedbackGenerator) ImpactOccurredWithIntensity(intensity float64
 func (o UIImpactFeedbackGenerator) ImpactOccurredWithIntensityAtLocation(intensity float64, location CGPoint) {
 	o.ID.Send(selImpactOccurredWithIntensityAtLocation, intensity, location)
 }
+
+// InitWithStyle calls -[UIImpactFeedbackGenerator initWithStyle:].
+func (o UIImpactFeedbackGenerator) InitWithStyle(style UIImpactFeedbackStyle) UIImpactFeedbackGenerator {
+	return UIImpactFeedbackGenerator{o.ID.Send(selInitWithStyle, int(style))}
+}
+
+// FeedbackGeneratorWithStyleForView — set a style on the feedback generator and attach it to the provided view as an interaction.
+func (c UIImpactFeedbackGeneratorClass) FeedbackGeneratorWithStyleForView(style UIImpactFeedbackStyle, view UIView) UIImpactFeedbackGenerator {
+	return UIImpactFeedbackGenerator{objc.ID(c.Class).Send(selFeedbackGeneratorWithStyleForView, int(style), view.ID)}
+}

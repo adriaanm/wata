@@ -122,6 +122,11 @@ func (o UIControl) ActionsForTargetForControlEvent(target objc.ID, controlEvent 
 	return NSArray{o.ID.Send(selActionsForTargetForControlEvent, target, uint(controlEvent))}
 }
 
+// AddActionForControlEvents — Adds the UIAction to a given event. UIActions are uniqued based on their identifier, and subsequent actions with the same identifier replace previously added actions. You may add multiple UIActions for corresponding controlEvents, and you may add the same action to multiple controlEvents.
+func (o UIControl) AddActionForControlEvents(action UIAction, controlEvents UIControlEvents) {
+	o.ID.Send(selAddActionForControlEvents, action.ID, uint(controlEvents))
+}
+
 // AddTargetActionForControlEvents calls -[UIControl addTarget:action:forControlEvents:].
 func (o UIControl) AddTargetActionForControlEvents(target objc.ID, action objc.SEL, controlEvents UIControlEvents) {
 	o.ID.Send(selAddTargetActionForControlEvents, target, action, uint(controlEvents))
@@ -132,9 +137,19 @@ func (o UIControl) InitWithFrame(frame CGRect) UIControl {
 	return UIControl{o.ID.Send(selInitWithFrame, frame)}
 }
 
+// InitWithFramePrimaryAction — Initializes the control and adds primaryAction for the UIControlEventPrimaryActionTriggered control event. Subclasses of UIControl may alter or add behaviors around the usage of primaryAction, see subclass documentation of this initializer for additional information.
+func (o UIControl) InitWithFramePrimaryAction(frame CGRect, primaryAction UIAction) UIControl {
+	return UIControl{o.ID.Send(selInitWithFramePrimaryAction, frame, primaryAction.ID)}
+}
+
 // PerformPrimaryAction — Performs the control's primary action.
 func (o UIControl) PerformPrimaryAction() {
 	o.ID.Send(selPerformPrimaryAction)
+}
+
+// RemoveActionForControlEvents — Removes the action from the set of passed control events.
+func (o UIControl) RemoveActionForControlEvents(action UIAction, controlEvents UIControlEvents) {
+	o.ID.Send(selRemoveActionForControlEvents, action.ID, uint(controlEvents))
 }
 
 // RemoveActionForIdentifierForControlEvents — Removes the action with the provided identifier from the set of passed control events.
@@ -145,6 +160,11 @@ func (o UIControl) RemoveActionForIdentifierForControlEvents(actionIdentifier st
 // RemoveTargetActionForControlEvents calls -[UIControl removeTarget:action:forControlEvents:].
 func (o UIControl) RemoveTargetActionForControlEvents(target objc.ID, action objc.SEL, controlEvents UIControlEvents) {
 	o.ID.Send(selRemoveTargetActionForControlEvents, target, action, uint(controlEvents))
+}
+
+// SendAction — Like -sendAction:to:forEvent:, this method is called by -sendActionsForControlEvents:. You may override this method to observe or modify behavior. If you override this method, you should call super precisely once to dispatch the action, or not call super to suppress sending that action.
+func (o UIControl) SendAction(action UIAction) {
+	o.ID.Send(selSendAction, action.ID)
 }
 
 // SendActionsForControlEvents — send all actions associated with the given control events

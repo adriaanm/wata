@@ -55,6 +55,8 @@ object uikit:
     @go.name("RemoveFromSuperview") def removeFromSuperview(): Unit = ???
     @go.name("InsertSubviewBelowSubview")
     def insertSubviewBelowSubview(view: UIView, siblingSubview: UIView): Unit = ???
+    @go.name("Superview") def superview(): UIView = ???
+    @go.name("IsDescendantOfView") def isDescendantOfView(v: UIView): Boolean = ???
     @go.name("SetHidden") def setHidden(v: Boolean): Unit = ???
     @go.name("SizeThatFits") def sizeThatFits(size: CGSize): CGSize = ???
     @go.name("SetBackgroundColor") def setBackgroundColor(v: UIColor): Unit = ???
@@ -140,9 +142,33 @@ object uikit:
 
   case class NSObject private[go] ():
     override def toString: String = go.native
+    @go.name("SetAccessibilityHint") def setAccessibilityHint(v: String): Unit = ???
     @go.name("AccessibilityLabel") def accessibilityLabel(): String = ???
     @go.name("AccessibilityValue") def accessibilityValue(): String = ???
     @go.name("AccessibilityActivate") def accessibilityActivate(): Boolean = ???
     @go.name("SetAccessibilityLabel") def setAccessibilityLabel(v: String): Unit = ???
     @go.name("SetAccessibilityValue") def setAccessibilityValue(v: String): Unit = ???
     @go.name("SetIsAccessibilityElement") def setIsAccessibilityElement(v: Boolean): Unit = ???
+
+  @go.name("UIControlState") opaque type UIControlState = scala.Int
+  @go.name("UIControlStateNormal") def controlStateNormal: UIControlState = ???
+
+  case class UIButton private[go] ():
+    override def toString: String = go.native
+    @go.name("SetTitleForState") def setTitleForState(v: String, state: UIControlState): Unit = ???
+    @go.name("SetTitleColorForState") def setTitleColorForState(v: UIColor, state: UIControlState): Unit = ???
+    @go.name("TitleLabel") def titleLabel(): UILabel = ???
+
+  @go.name("UIImpactFeedbackStyle") opaque type UIImpactFeedbackStyle = scala.Int
+  @go.name("UIImpactFeedbackStyleLight") def impactStyleLight: UIImpactFeedbackStyle = ???
+
+  case class UIImpactFeedbackGenerator private[go] ():
+    override def toString: String = go.native
+    @go.name("InitWithStyle") def initWithStyle(style: UIImpactFeedbackStyle): UIImpactFeedbackGenerator = ???
+    @go.name("ImpactOccurred") def impactOccurred(): Unit = ???
+
+  case class UIImpactFeedbackGeneratorClass private[go] ():
+    override def toString: String = go.native
+    @go.name("Alloc") def alloc(): UIImpactFeedbackGenerator = ???
+
+  @go.name("GetUIImpactFeedbackGeneratorClass") def getUIImpactFeedbackGeneratorClass(): UIImpactFeedbackGeneratorClass = ???

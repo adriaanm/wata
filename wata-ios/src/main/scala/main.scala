@@ -1,7 +1,7 @@
 import language.experimental.saferExceptions
 
 /** The iOS client renders native contacts from portable presentation data.
- *  Boot, setup and conversation still use the retained UIKit stage.
+ *  Boot and setup still use the retained UIKit stage.
  *
  *  UIKit owns the main thread and calls readyCb after creating its window.
  *  The ready hop paints boot before starting the session worker. The worker
@@ -13,7 +13,7 @@ import language.experimental.saferExceptions
  *  supports later launches and the wata://configure enrolment flow.
  *  Printed screen/paint/native-contact lines and simulator hierarchy tests
  *  expose the rendered state. The interptest argv mode checks the retained
- *  interpreter and native contacts without connecting to a server.
+ *  interpreter and native screens without connecting to a server.
  */
 object Main:
 
@@ -302,6 +302,7 @@ object Pump:
     NetStatus.reset()
     PushReg.newSession()
     PttChan.newSession()
+    PhonePlayback.reset()
     val live = waitLiveOrRejected(h, connectMs())
     if live then println("ready " + Runtime.lastAuth.userId)
     else println("login failed") // stored creds keep pumping on the boot screen (plan 0022's never-terminate)
@@ -324,6 +325,7 @@ object Pump:
         if !readyLate && NetStatus.everLive() then
           readyLate = true
           println("ready " + Runtime.lastAuth.userId)
+      PhonePlayback.stopAll()
       audioCmds.send(AcQuit())
     }
     if isRejected(h.connection()) then println("rejected")
@@ -351,17 +353,20 @@ object Pump:
     val ctx = FrameCtx(snap, conn, net, h.client, h.client.audioCmds, evts,
       st.unsent, st.undelivered, st.quitArm > 0.0)
     st = openNativeContact(st, ctx)
+    st = nativeThreadInputs(st, ctx)
     st = applyKeys(st, ctx)
     st = drainAudio(st, ctx)
     st = pushStep(h, st, ctx, nowMs)
     st = PttChan.step(h, st, ctx, nowMs)
     st = notifyStep(h, st, snap)
+    PhonePlayback.step()
     st = PumpSt(WataLogic.update(st.wata, dt, ctx), st.last, tickArm(st.quitArm, dt),
       st.lastMs, st.quit, st.unsent, st.undelivered, st.marks)
     val name = screenName(st.wata)
     val nativeContacts = name == "contacts"
+    val nativeThread = name == "conversation"
     val cards = Present.cards(snap, nowMs, st.wata.playingRoom, st.unsent, st.undelivered)
-    if !nativeContacts then
+    if !nativeContacts && !nativeThread then
       val v = WataLogic.body(st.wata, snap, net, conn, st.quitArm > 0.0,
         st.unsent, st.undelivered,
         NetStatus.everLive(), FbCaps.transportUnavailable(),
@@ -373,6 +378,7 @@ object Pump:
       st = PumpSt(st.wata, Some(v), st.quitArm, st.lastMs, st.quit,
         st.unsent, st.undelivered, st.marks)
     PhoneContacts.submit(nativeContacts, cards)
+    PhoneThread.submit(threadFrame(nativeThread, st, snap, nowMs))
     noteScreen(screenName(st.wata))
     st
 
@@ -397,6 +403,63 @@ object Pump:
               cs = t
           case Nil => going = false
     out
+
+  def nativeThreadInputs(st0: PumpSt, ctx: FrameCtx): PumpSt =
+    var st = st0
+    val talk = PhoneThread.talkEdge()
+    if talk != 0 then
+      if talk > 0 then st = PhonePlayback.cancel(st)
+      if talk < 0 && !st.wata.pttHeld && PttChan.routing() then PhoneThread.recordingDone()
+      go.iosshell.pushKey(IosKeys.PTT, if talk > 0 then 1 else 0)
+    var going = true
+    while going do
+      PhoneThread.nextAction() match
+        case a: Some[PhoneThreadAction] =>
+          if a.value.back then st = withWata(st, WataLogic.withView(st.wata, VContacts()))
+          else
+            val ci = indexOfRoom(ctx.snap.conversations, a.value.room, 0)
+            val mi = WataLogic.msgIndexOf(ctx.snap, ci, a.value.key)
+            if ci >= 0 && mi >= 0 then
+              WataLogic.selectedMsg(ctx.snap, ci, mi) match
+                case m: Some[VoiceMessage] =>
+                  if a.value.operation == 1 then
+                    st = withWata(st, WataLogic.offerOneshot(st.wata, ctx,
+                      ActFavorite(a.value.room, m.value.id)))
+                  else if a.value.operation == 2 then
+                    if st.wata.playingRoom == a.value.room && st.wata.playingId == m.value.id then
+                      st = PhonePlayback.cancel(st)
+                    st = withWata(st, WataLogic.offerOneshot(st.wata, ctx,
+                      ActRedact(a.value.room, m.value.id)))
+                  else st = PhonePlayback.request(st, ctx.client, a.value.room,
+                    m.value.id, m.value.mxcUrl)
+                case None => ()
+        case None => going = false
+    st
+
+  def nativeStatus(s: WataState): String =
+    if s.micError then "Microphone is unavailable"
+    else if s.playError && s.noAudio then "Audio is unavailable"
+    else if s.playError then "Message could not download"
+    else if s.sendError then "Message could not send"
+    else if s.sendOk then "Sent"
+    else ""
+
+  def threadFrame(show: Boolean, st: PumpSt, snap: StateSnapshot,
+      nowMs: Long): PhoneThreadFrame =
+    if !show then PhoneThread.empty()
+    else WataLogic.convAt(snap, st.wata.convContactIdx) match
+      case conv: Some[Conversation] =>
+        val c = conv.value
+        val rows = Present.rows(snap, c, snap.selfUser.id, nowMs,
+          st.wata.playingId, st.unsent, st.undelivered)
+        val p = go.iosplayback.snapshot()
+        val matching = p.active && p.token == PhonePlayback.currentToken() && p.token != ""
+        PhoneThreadFrame(true, Present.convName(snap, c), c.roomId, rows,
+          st.wata.playingId, matching, matching && p.paused,
+          if matching then p.positionMs else 0L, if matching then p.durationMs else 0L,
+          st.wata.pttHeld, st.wata.pttHeld || PhoneThread.busyRecording(), st.wata.captureLevel,
+          nativeStatus(st.wata), nowMs)
+      case None => PhoneThread.empty()
 
   def patchTo(old: View, v: View): Unit =
     val ps = Diff.diff(old, v)
@@ -477,7 +540,10 @@ object Pump:
   def runProbe(): Unit =
     var name = nextProbe()
     if name == "" then name = screenC.get()
-    val root = if name == "contacts" then PhoneContacts.probeRoot() else rootC.get()
+    val root =
+      if name == "contacts" then PhoneContacts.probeRoot()
+      else if name == "conversation" then PhoneThread.probeRoot()
+      else rootC.get()
     probeRoot(root, name)
 
   def probeRoot(root: Option[go.uikit.UIView], name: String): Unit = root match
@@ -507,7 +573,10 @@ object Pump:
     var run = true
     while run do
       Runtime.pollEvent(h.client) match
-        case e: Some[UiEvent] => st = onUiEvent(st, e.value)
+        case e: Some[UiEvent] => e.value match
+          case p: EvPlaybackErrorTagged =>
+            st = PhonePlayback.completed(st, h.client, p.token, false, p.fetchFailed)
+          case _ => st = onUiEvent(st, e.value)
         case None => run = false
     st
 
@@ -537,10 +606,20 @@ object Pump:
     st
 
   def onAudioEvt(st: PumpSt, e: AudioEvt, ctx: FrameCtx): PumpSt =
-    if isEchoEvt(e) then st
-    else
-      if isPlayFail(e) then PttChan.notePlayFailed()
-      withWata(st, WataLogic.onAudioEvent(st.wata, e, ctx))
+    e match
+      case p: AePlaybackDoneTagged => PhonePlayback.completed(st, ctx.client, p.token, true, false)
+      case p: AePlaybackErrorTagged => PhonePlayback.completed(st, ctx.client, p.token, false, false)
+      case _: AeRecordingDone =>
+        PhoneThread.recordingDone()
+        withWata(st, WataLogic.onAudioEvent(st.wata, e, ctx))
+      case _: AeRecordingError =>
+        PhoneThread.recordingDone()
+        withWata(st, WataLogic.onAudioEvent(st.wata, e, ctx))
+      case _ =>
+        if isEchoEvt(e) then st
+        else
+          if isPlayFail(e) then PttChan.notePlayFailed()
+          withWata(st, WataLogic.onAudioEvent(st.wata, e, ctx))
 
   def isPlayFail(e: AudioEvt): Boolean = e match
     case _: AePlaybackError => true
@@ -627,8 +706,7 @@ object Pump:
   def announce(h: Handle, st: PumpSt, a: Arrival, badge: scala.Int): PumpSt =
     var out = st
     if Notify.playsNow(FbConfig.notifyMode()) && canAutoPlay(st.wata) then
-      Runtime.sendAction(h.client, ActPlay(a.mxcUrl))
-      out = withWata(st, WataLogic.withPlaying(st.wata, true, a.roomId, a.eventId))
+      out = PhonePlayback.request(st, h.client, a.roomId, a.eventId, a.mxcUrl)
       println(notifyLine("play", a, badge))
     else println(notifyLine("noted", a, badge))
     out
@@ -664,6 +742,7 @@ object Pump:
         val k = packed / 4
         if k != IosKeys.NONE && k <= IosKeys.PTT then
           val ks = stateOf(packed % 4)
+          if k == IosKeys.PTT && Shell.isPressed(ks) then st = PhonePlayback.cancel(st)
           if k == IosKeys.PTT && PttChan.routing() then requestTransmit(ks)
           else st = applyKey(st, KeyEvent(keyOf(k), ks), ctx)
     st

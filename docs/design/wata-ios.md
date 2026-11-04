@@ -25,8 +25,7 @@ The contacts screen is native. `PhoneContacts` consumes `Present.cards` from
 wataclient and lays out palette-coloured cards in a persistent `UIScrollView`.
 System fonts scale through `UIFontMetrics`; wrapped-label measurements determine
 card heights and scroll extent. The shell's safe-area container bounds the root.
-The native root covers the keypad while contacts are visible. Boot, setup and
-conversation still use the retained stage and keypad described below.
+The native root covers the keypad while contacts are visible. Boot and setup still use the retained stage and keypad described below.
 
 The frame worker publishes immutable data; a registered main-queue trampoline
 owns UIKit composition and reads. Cards expose accessible names, state/unheard
@@ -48,15 +47,57 @@ It refuses members that collide with embedded Go handle names. `ios-interptest`
 checks native hierarchy, accessible values, recognizer and accessibility actions
 at standard and maximum accessibility text sizes, compares measured extents and
 saves screenshots. `ios-smoke` logs in, receives Bob's audio over sync, invokes
-the installed native contact action and verifies the conversation paints.
+the installed native contact action and verifies the native conversation actions.
 
 The current compiler still needs ticketed immutable snapshots around the retained
 stage's patch queue and the pump's probe queue. The session catches supervised
 errors explicitly. A direct native `func(int)` callback fails at emitted-Go build
 on the provisional compiler (`WATA-IOS-NATIVE-ACTION-CALLBACK`); the runtime
 adapter uses the existing process-lifetime `go.callback` trampoline ABI.
-Native conversation controls, chrome and copy retirement remain separate work.
+Native chrome and copy retirement remain separate work.
 Simulator checks do not establish device PushToTalk behavior.
+
+## Native conversation
+
+`PhoneThread` renders `Present.rows` as native duration bars in a scroll view.
+Received bars keep their palette colour and unheard cap; own bars grow from the
+right. System caption labels show stamps, favourites and delivery state. Back and
+Talk remain reachable outside the scroll content. Dynamic Type measurements grow
+both row heights and the scroll extent. More buttons expose native Favourite /
+Unfavourite and Delete actions. Each retained menu callback carries the room and
+event identity, including after rows change order. The pump resolves that identity
+against its current snapshot before sending an action.
+
+`PhonePlayback` gives each playback request a unique opaque token. Tagged action,
+audio-command and completion/error variants carry it through download, decoding
+and the shared audio thread. Existing untagged callers keep their contract. Native
+progress and pause controls attach only when the backend token matches the current
+request; generation-scoped controls cannot affect the next player. Replacing a
+request waits for its cancellation/completion before starting the latest pending
+request. Only successful completion sends a receipt, using that request's room and
+event, even when completion races a replacement. Download errors, unavailable audio,
+intentional stop and Talk cancellation never mark a clip heard.
+
+The Talk control publishes the desired hold state in an atomic cell, so a full
+input queue cannot lose release/cancel. VoiceOver activation toggles the same
+press/release path. While joined, that path requests transmission through the
+existing PushToTalk manager; recording still waits for the framework handover.
+The view distinguishes starting, actual transmitting and finishing. A light haptic
+fires only on actual transmit-start. The meter reads recording levels from the
+shared audio thread. Simulator gates use synthetic hardware with the real codec;
+they do not exercise device PushToTalk or prove haptics on hardware.
+
+`ios-interptest` checks duration ratios, left/right geometry, delivery/stamps,
+measured progress, touch/VoiceOver hold edges and retained native menu callbacks at
+standard and maximum accessibility text sizes. `ios-smoke` receives a real inbound
+message, plays/pauses/resumes it, confirms its heard receipt through sync, records
+and sends through Talk, then favourites and deletes only its newly sent test clip.
+Framebuffer golden and all 32 UI scenarios remain byte-identical.
+
+The provisional compiler needs an inline frame constructor at module initialization
+(`WATA-IOS-MODULE-INIT-CALL-CYCLE`) and a two-record native menu marshalling entry
+(`WATA-IOS-NATIVE-STRUCT-SLICE-TYPE`). The original failing shapes were delivered to
+the compiler maintainer. Layout, menu policy and playback identity stay in Sgola.
 
 ## What differs from the mac stage
 

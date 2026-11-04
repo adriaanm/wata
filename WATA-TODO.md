@@ -144,6 +144,14 @@ blocks + git log; each entry cites where it was recorded.*
 
 ## sgola-side items that Wata is waiting on (tracked THERE, not here)
 
+- **`WATA-IOS-MODULE-INIT-CALL-CYCLE`** — a pure frame-constructor helper in
+  PhoneThread's atomic initializer produces an emitted Go initialization cycle.
+  Keep the identical constructor inline until the original shape passes.
+- **`WATA-IOS-NATIVE-STRUCT-SLICE-TYPE`** — a bound MenuItem struct constructs
+  correctly but Slice[MenuItem] emits an undefined local element type. The generic
+  menu adapter temporarily accepts two records separately. Restore the direct
+  slice and remove SetActionMenuPair after the reported consumer shape passes.
+
 - **`WATA-IOS-NATIVE-ACTION-CALLBACK`** — the provisional ee2661c0 compiler
   passes an erased `sgolaCallable1Func` to a native Go `func(int)` parameter
   in the iOS action adapter. The report is delivered to the maintainer inbox.
