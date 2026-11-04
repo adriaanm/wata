@@ -244,8 +244,12 @@ nativeui-tests:
 # AudioToolbox opus round trip and the foreign-encoder fixture judged by tone
 # purity, and the capture/playback discipline under WATA_MAC_AUDIO=fake, so no
 # mic grant and no speaker are involved. Needs macOS; not in ci.
-macaudio-tests:
-    cd go-pkgs/macaudio && GOWORK=off go test ./...
+macaudio-tests *FLAGS:
+    cd go-pkgs/macaudio && GOWORK=off go test {{FLAGS}} ./...
+
+# verify native pause/resume/stop and the player sample clock (quiet speaker tone)
+macaudio-playback-probe:
+    cd go-pkgs/macaudio && GOWORK=off go run ./cmd/playback-probe
 
 # wata-mac's screens ARE wata-fb's, by symlink — so an edit under wata-fb/src
 # is an edit to two apps. Compile the second one, so stubs.scala's tripwire

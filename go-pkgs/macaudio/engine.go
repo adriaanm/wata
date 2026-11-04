@@ -68,6 +68,8 @@ func inPool(f func()) {
 // ── the engine ──────────────────────────────────────────────────────────────
 
 type engine struct {
+	playerMu sync.Mutex // brief player operations; never held while waiting for audio
+
 	eng    av.AVAudioEngine
 	player av.AVAudioPlayerNode
 	mixer  av.AVAudioMixerNode
@@ -351,6 +353,13 @@ func channelData(buf av.AVAudioPCMBuffer, frames, chans, stride int) [][]float32
 // the gain alone. The gain is set on the PLAYER node rather than the main
 // mixer's output so it scales this message only and never the capture path.
 func PlayMessage(pcm []byte, vol int) (int, error) {
+	return PlayMessageTagged(pcm, vol, "")
+}
+
+// PlayMessageTagged preserves an opaque caller token in PlaybackSnapshot. It
+// changes no scheduling semantics; clients use it to associate progress with
+// their request while downloads and other sounds can be queued independently.
+func PlayMessageTagged(pcm []byte, vol int, token string) (int, error) {
 	if rem := len(pcm) % PeriodBytes; rem != 0 {
 		// COPY rather than append: the caller's slice may have spare capacity,
 		// and appending would write the padding zeros into its backing array.
@@ -366,7 +375,7 @@ func PlayMessage(pcm []byte, vol int) (int, error) {
 		return 0, errors.New("macaudio: SetupMixer has not run (the audio thread calls it once at start)")
 	}
 	if fakeMode {
-		return fakePlay(frames)
+		return fakePlay(frames, token)
 	}
 	// iOS with a joined PushToTalk channel: the app has no audio session of its
 	// own, so making a sound means asking the framework for an episode and
@@ -388,7 +397,14 @@ func PlayMessage(pcm []byte, vol int) (int, error) {
 	// Taken BEFORE the buffer is scheduled: a session change between here and
 	// the select below closes it, and this playback is dead either way.
 	sess := sessionWatch()
+	control, err := beginControlledPlayback(frames, token)
+	if err != nil {
+		return 0, err
+	}
+	defer control.finish(false, false)
+	var completeOnce sync.Once
 	var scheduleErr error
+	e.playerMu.Lock()
 	inPool(func() {
 		if pending != 0 {
 			pending.Send(selRelease)
@@ -420,33 +436,59 @@ func PlayMessage(pcm []byte, vol int) (int, error) {
 		if vol > 0 {
 			e.player.ID.Send(selSetVolume, gainFor(vol))
 		}
-		e.player.ScheduleBufferCompletionHandler(buf, func() { close(done) })
+		e.player.ScheduleBufferCompletionHandler(buf, func() { completeOnce.Do(func() { close(done) }) })
 		e.player.Play()
 		pending = buf.ID // released at the next PlayMessage (see `pending`)
 	})
+	e.playerMu.Unlock()
 	if scheduleErr != nil {
 		setPlayStats("schedule-failed: " + scheduleErr.Error())
 		return 0, scheduleErr
 	}
 
 	dur := time.Duration(frames) * time.Second / SampleRate
-	select {
-	case <-done:
-	case <-sess:
-		// The audio session was reconfigured under the running engine (on iOS
-		// that is PushToTalk taking it, or handing it back). The engine stops,
-		// the player node keeps a schedule nothing will consume, and the
-		// completion handler NEVER fires — so waiting out the timeout below
-		// would spend dur+5s to learn what is already known.
-		setPlayStats(fmt.Sprintf("frames=%d SESSION-CHANGED after %.1fs", frames, time.Since(t0).Seconds()))
-		return 0, fmt.Errorf("macaudio: the audio session changed under the playback of %d frames", frames)
-	case <-time.After(dur + 5*time.Second):
-		setPlayStats(fmt.Sprintf("frames=%d TIMEOUT after %.1fs", frames, time.Since(t0).Seconds()))
-		return 0, fmt.Errorf("macaudio: playback of %d frames never completed", frames)
+	played, playErr := waitPlayback(control, frames, done, sess, playbackDriver{
+		pause: func(paused bool) {
+			e.playerMu.Lock()
+			defer e.playerMu.Unlock()
+			inPool(func() {
+				if paused {
+					e.player.Pause()
+				} else {
+					e.player.Play()
+				}
+			})
+		},
+		stop: func() {
+			e.playerMu.Lock()
+			defer e.playerMu.Unlock()
+			inPool(func() { e.player.Stop() })
+		},
+		position: func() time.Duration {
+			e.playerMu.Lock()
+			defer e.playerMu.Unlock()
+			position := time.Duration(0)
+			inPool(func() {
+				render := av.AVAudioNode{ID: e.player.ID}.LastRenderTime()
+				if render.ID == 0 {
+					return
+				}
+				clock := e.player.PlayerTimeForNodeTime(render)
+				if clock.ID == 0 || !clock.SampleTimeValid() || clock.SampleRate() <= 0 {
+					return
+				}
+				position = time.Duration(float64(clock.SampleTime()) / clock.SampleRate() * float64(time.Second))
+			})
+			return position
+		},
+	})
+	if playErr != nil {
+		setPlayStats(fmt.Sprintf("frames=%d interrupted after %.1fs: %v", frames, time.Since(t0).Seconds(), playErr))
+		return 0, playErr
 	}
 	setPlayStats(fmt.Sprintf("primeState=%s frames=%d wall=%.0fms audio=%.0fms",
 		StateName(StateRunning), frames, time.Since(t0).Seconds()*1000, dur.Seconds()*1000))
-	return frames, nil
+	return played, nil
 }
 
 // gainFor maps the device's ASM volume scale (0..8192) onto the 0..1 linear

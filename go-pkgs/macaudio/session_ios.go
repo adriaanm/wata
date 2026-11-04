@@ -371,6 +371,8 @@ func startForSession() {
 	if e == nil {
 		return
 	}
+	e.playerMu.Lock()
+	defer e.playerMu.Unlock()
 	inPool(func() {
 		e.player.Stop()
 		if e.eng.Running() {
@@ -397,6 +399,8 @@ func stopForSession(why string) {
 	if e == nil {
 		return
 	}
+	e.playerMu.Lock()
+	defer e.playerMu.Unlock()
 	inPool(func() {
 		e.player.Stop()
 		if e.eng.Running() {

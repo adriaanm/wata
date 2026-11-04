@@ -115,7 +115,13 @@ Pause excludes paused time from the watchdog and freezes measured progress;
 stop must not report a clip as heard. The fake backend exercises the same
 control protocol. The Sgola phone controller owns message identity, navigation,
 queued replacement requests and the decision to send a read receipt. A message
-keeps its identity until its completion/cancellation event is drained.
+keeps its identity until its completion/cancellation event is drained. Carry a unique
+opaque request token through tagged action/audio-command variants and the shared
+audio thread to `PlayMessageTagged`; keep existing untagged callers unchanged.
+A media URL identifies content, so it is not a playback-request identity. The native
+controller must match the token before attaching progress or controls, because
+a download can finish after a chime has already started. The framebuffer
+backend preserves the tagged-call signature without interpreting the token.
 
 Verify pause/resume, stopped playback, completion after resume, repeated
 sessions and stale-control isolation in backend tests. Native thread probes
@@ -190,7 +196,14 @@ List-snapshot workaround on that compiler. Both clients catch supervised
 errors explicitly. The native callback projection failure was delivered as
 WATA-IOS-NATIVE-ACTION-CALLBACK; the action adapter uses the already supported
 registered-trampoline ABI. Runtime gotchas and ownership are in wata-ios.md.
-Native conversation controls, chrome and copied-file retirement remain open.
+The reusable audio-control seam is implemented in macaudio: queued controls
+carry a playback generation, native progress reads AVAudioTime's sample clock,
+pause preserves the buffer/watchdog budget, and intentional stop returns an
+error rather than successful consumption. The backend suite passes with the
+race detector. The native quiet-tone probe confirms a frozen paused sample
+clock, resume, cancellation and subsequent playback. The conversation has not
+yet consumed that seam. Native conversation UI, chrome and copied-file retirement
+remain open.
 
 ## Out of scope
 

@@ -907,3 +907,28 @@ next probe, and the only one that can.
   pair against wata-tui's.
 - The owner's leg: `just mac` against a live server — look at it,
   keyboard only, and actually talk to a handset.
+
+## Playback controls
+
+Macaudio keeps `PlayMessage` blocking until consumption, cancellation or an
+error. `PlayMessageTagged` also carries an opaque caller token without changing the
+ordinary call. `PlaybackSnapshot` reports that token, a playback generation, active/paused state,
+measured position, duration and intentional-stop state. `SetPlaybackPaused`
+and `StopPlayback` accept the observed generation and queue controls for the
+audio owner; an inactive or superseded generation rejects them. A pause preserves
+the scheduled buffer and excludes paused time from the watchdog. Native progress
+comes from AVAudioPlayerNode's render/player time, guarded by AVAudioTime's
+sample-validity and sample-rate fields. The fake speaker uses the same control
+loop with a clock replacing the hardware. Controls never activate an audio session.
+
+Brief player operations share a mutex with iOS's framework-session stop/start
+paths; no lock spans the blocking completion wait. Completion callbacks are
+idempotent and session invalidation cannot become successful consumption.
+Intentional stop returns `ErrPlaybackStopped`, never frames played. A client
+must preserve its message identity until the completion/cancellation event and
+must not send a read receipt for cancellation.
+
+`just macaudio-tests -race` checks controls and existing backend behavior.
+`just macaudio-playback-probe` plays a quiet tone on the native engine and checks
+sample-clock progress, pause/resume, cancellation and subsequent playback.
+These checks do not establish device PushToTalk behavior.

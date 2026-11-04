@@ -11,8 +11,7 @@ package avfaudio
 
 import "github.com/ebitengine/purego/objc"
 
-// AVAudioTime an opaque handle for the ObjC class AVAudioTime (NSObject subclass).
-// Only the identity crosses: no method of AVAudioTime is on the allowlist.
+// AVAudioTime wraps the ObjC class AVAudioTime (NSObject subclass).
 type AVAudioTime struct{ objc.ID }
 
 // AVAudioTimeClass is the class object of AVAudioTime.
@@ -20,3 +19,103 @@ type AVAudioTimeClass struct{ objc.Class }
 
 // GetAVAudioTimeClass looks the class up in the ObjC runtime.
 func GetAVAudioTimeClass() AVAudioTimeClass { return AVAudioTimeClass{objc.GetClass("AVAudioTime")} }
+
+// Alloc allocates an uninitialized AVAudioTime (-[NSObject alloc]).
+func (c AVAudioTimeClass) Alloc() AVAudioTime { return AVAudioTime{objc.ID(c.Class).Send(selAlloc)} }
+
+// HostTime — ! @property hostTime
+// @abstract The host time.
+func (o AVAudioTime) HostTime() uint64 {
+	return objc.Send[uint64](o.ID, selHostTime)
+}
+
+// HostTimeValid — ! @property hostTimeValid
+// @abstract Whether the hostTime property is valid.
+func (o AVAudioTime) HostTimeValid() bool {
+	return objc.Send[bool](o.ID, selIsHostTimeValid)
+}
+
+// SampleRate — !	@property sampleRate
+// @abstract The sample rate at which sampleTime is being expressed.
+func (o AVAudioTime) SampleRate() float64 {
+	return objc.Send[float64](o.ID, selSampleRate)
+}
+
+// SampleTime — !	@property sampleTime
+// @abstract The time as a number of audio samples, as tracked by the current audio device.
+func (o AVAudioTime) SampleTime() int64 {
+	return objc.Send[int64](o.ID, selSampleTime)
+}
+
+// SampleTimeValid — ! @property sampleTimeValid
+// @abstract Whether the sampleTime and sampleRate properties are valid.
+func (o AVAudioTime) SampleTimeValid() bool {
+	return objc.Send[bool](o.ID, selIsSampleTimeValid)
+}
+
+// ExtrapolateTimeFromAnchor — !	@method extrapolateTimeFromAnchor:
+// @abstract Converts between host and sample time.
+// @param anchorTime
+// An AVAudioTime with a more complete AudioTimeStamp than that of the receiver (self).
+// @return
+// the extrapolated time
+// @discussion
+// If anchorTime is an AVAudioTime where both host time and sample time are valid,
+// and self is another timestamp where only one of the two is valid, this method
+// returns a new AVAudioTime copied from self and where any additional valid fields provided by
+// the anchor are also valid.
+// Note that the anchorTime must have both host and sample time valid, and self must have
+// sample rate and at least one of host or sample time valid. Otherwise this method returns nil.
+// <pre>
+// // time0 has a valid audio sample representation, but no host time representation.
+// AVAudioTime *time0 = [AVAudioTime timeWithSampleTime: 0.0 atRate: 44100.0];
+// // anchor has a valid host time representation and sample time representation.
+// AVAudioTime *anchor = [player playerTimeForNodeTime: player.lastRenderTime];
+// // fill in valid host time representation
+// AVAudioTime *fullTime0 = [time0 extrapolateTimeFromAnchor: anchor];
+// </pre>
+func (o AVAudioTime) ExtrapolateTimeFromAnchor(anchorTime AVAudioTime) AVAudioTime {
+	return AVAudioTime{o.ID.Send(selExtrapolateTimeFromAnchor, anchorTime.ID)}
+}
+
+// InitWithHostTime — ! @method initWithHostTime:
+func (o AVAudioTime) InitWithHostTime(hostTime uint64) AVAudioTime {
+	return AVAudioTime{o.ID.Send(selInitWithHostTime, hostTime)}
+}
+
+// InitWithHostTimeSampleTimeAtRate — ! @method initWithHostTime:sampleTime:atRate:
+func (o AVAudioTime) InitWithHostTimeSampleTimeAtRate(hostTime uint64, sampleTime int64, sampleRate float64) AVAudioTime {
+	return AVAudioTime{o.ID.Send(selInitWithHostTimeSampleTimeAtRate, hostTime, sampleTime, sampleRate)}
+}
+
+// InitWithSampleTimeAtRate — ! @method initWithSampleTime:atRate:
+func (o AVAudioTime) InitWithSampleTimeAtRate(sampleTime int64, sampleRate float64) AVAudioTime {
+	return AVAudioTime{o.ID.Send(selInitWithSampleTimeAtRate, sampleTime, sampleRate)}
+}
+
+// HostTimeForSeconds — !	@method hostTimeForSeconds:
+// @abstract Convert seconds to host time.
+func (c AVAudioTimeClass) HostTimeForSeconds(seconds float64) uint64 {
+	return objc.Send[uint64](objc.ID(c.Class), selHostTimeForSeconds, seconds)
+}
+
+// SecondsForHostTime — !	@method secondsForHostTime:
+// @abstract Convert host time to seconds.
+func (c AVAudioTimeClass) SecondsForHostTime(hostTime uint64) float64 {
+	return objc.Send[float64](objc.ID(c.Class), selSecondsForHostTime, hostTime)
+}
+
+// TimeWithHostTime — ! @method timeWithHostTime:
+func (c AVAudioTimeClass) TimeWithHostTime(hostTime uint64) AVAudioTime {
+	return AVAudioTime{objc.ID(c.Class).Send(selTimeWithHostTime, hostTime)}
+}
+
+// TimeWithHostTimeSampleTimeAtRate — ! @method timeWithHostTime:sampleTime:atRate:
+func (c AVAudioTimeClass) TimeWithHostTimeSampleTimeAtRate(hostTime uint64, sampleTime int64, sampleRate float64) AVAudioTime {
+	return AVAudioTime{objc.ID(c.Class).Send(selTimeWithHostTimeSampleTimeAtRate, hostTime, sampleTime, sampleRate)}
+}
+
+// TimeWithSampleTimeAtRate — ! @method timeWithSampleTime:atRate:
+func (c AVAudioTimeClass) TimeWithSampleTimeAtRate(sampleTime int64, sampleRate float64) AVAudioTime {
+	return AVAudioTime{objc.ID(c.Class).Send(selTimeWithSampleTimeAtRate, sampleTime, sampleRate)}
+}

@@ -66,11 +66,15 @@ func fakePeriod(phase *int) []byte {
 
 // fakePlay consumes the buffer against a clock: it blocks for the audio's own
 // duration, exactly as a speaker would, and reports the frames played.
-func fakePlay(frames int) (int, error) {
+func fakePlay(frames int, token string) (int, error) {
 	dur := time.Duration(frames) * time.Second / SampleRate
 	t0 := time.Now()
-	time.Sleep(dur)
+	control, err := beginControlledPlayback(frames, token)
+	if err != nil {
+		return 0, err
+	}
+	played, err := waitPlayback(control, frames, nil, nil, playbackDriver{})
 	setPlayStats(fmt.Sprintf("fake frames=%d wall=%.0fms audio=%.0fms",
 		frames, time.Since(t0).Seconds()*1000, dur.Seconds()*1000))
-	return frames, nil
+	return played, err
 }

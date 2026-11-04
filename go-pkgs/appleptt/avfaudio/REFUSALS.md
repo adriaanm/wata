@@ -32,3 +32,6 @@ generator should learn or a decl the allowlist should stop asking for.
 - `AVAudioPlayerNode` `scheduleFile:atTime:completionHandler:` — AVAudioFile is not on the allowlist (add it to classes or opaque)
 - `AVAudioPlayerNode` `scheduleSegment:startingFrame:frameCount:atTime:completionCallbackType:completionHandler:` — AVAudioFile is not on the allowlist (add it to classes or opaque)
 - `AVAudioPlayerNode` `scheduleSegment:startingFrame:frameCount:atTime:completionHandler:` — AVAudioFile is not on the allowlist (add it to classes or opaque)
+- `AVAudioTime` `@property audioTimeStamp` — struct AudioTimeStamp passed by value is not on the allowlist (add it to structs)
+- `AVAudioTime` `initWithAudioTimeStamp:sampleRate:` — AudioTimeStamp is not on the allowlist (add it to classes or opaque)
+- `AVAudioTime` `timeWithAudioTimeStamp:sampleRate:` — AudioTimeStamp is not on the allowlist (add it to classes or opaque)
