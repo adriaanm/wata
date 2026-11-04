@@ -45,9 +45,9 @@ object PhoneContacts:
     case None => ()
 
   def create(): PhoneContactsUI =
-    val b = go.iosshell.containerBounds()
+    val b = PhoneUI.contentBounds()
     val root = go.uikit.getUIViewClass().alloc().initWithFrame(b)
-    root.setBackgroundColor(IosStage.color(Color.black))
+    root.setBackgroundColor(PhoneUI.color(Color.black))
     val scroll = go.iosui.allocScrollAsView().initWithFrame(b)
     go.iosui.asScroll(scroll).setAlwaysBounceVertical(true)
     root.addSubview(scroll)
@@ -64,7 +64,7 @@ object PhoneContacts:
       case None => create()
     ui.root.setHidden(!frame.show)
     if frame.show then
-      val b = go.iosshell.containerBounds()
+      val b = PhoneUI.contentBounds()
       val scale = go.uikit.getUIFontMetricsClass()
         .metricsForTextStyle("UICTFontTextStyleBody").scaledValueForValue(1.0)
       if !sameCards(ui.cards, frame.cards) || ui.width != b.size.width ||
@@ -100,7 +100,7 @@ object PhoneContacts:
           h.removeFromSuperview()
           old = t
         case Nil => clearing = false
-    ui.root.setFrame(bounds)
+    ui.root.setFrame(PhoneUI.contentFrame())
     ui.scroll.setFrame(bounds)
     val width = bounds.size.width
     var y = 20.0
@@ -120,7 +120,7 @@ object PhoneContacts:
       cur match
         case card :: tail =>
           val row = go.iosui.allocActionView(ui.target).initWithFrame(rect(16.0, y, width - 32.0, 1.0))
-          row.setBackgroundColor(IosStage.color(card.color))
+          row.setBackgroundColor(PhoneUI.color(card.color))
           go.iosui.setCornerRadius(row, 18.0)
           val inner = width - 72.0
           val nh = label(row, card.name, 20.0, 18.0, inner, 20.0, 0.7,
@@ -136,7 +136,7 @@ object PhoneContacts:
             value = value + ", " + badge
           if card.mark > 0 then
             val square = go.uikit.getUIViewClass().alloc().initWithFrame(rect(width - 66.0, 18.0, 8.0, 8.0))
-            square.setBackgroundColor(IosStage.color(Color.black))
+            square.setBackgroundColor(PhoneUI.color(Color.black))
             row.addSubview(square)
             go.iosui.releaseView(square)
             if card.mark == 2 then value = value + ", not delivered"

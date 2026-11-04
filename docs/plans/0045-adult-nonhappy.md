@@ -112,3 +112,12 @@ follow-ups, not this plan's scope.
 - Silent action drops (inventory item 10): a client-core queue-policy
   change, follow-up ticket, not a surface fix.
 - Any settings/preferences growth (0037's ruling stands).
+
+## Remaining iOS work
+
+Plan 0079 supplies native safe-area layout, startup/setup/enrollment labels,
+connection status, Retry now, account/session error sentences and distinct
+microphone/send/playback errors. The iOS follow-up still owns account re-entry
+and recovery actions, settings, the PushToTalk target picker and unresolved
+startup-verdict/stdout inventory findings. Native screen migration does not
+claim those recovery flows are complete.

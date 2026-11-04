@@ -1,6 +1,6 @@
 # 0079 — the phone's own surface
 
-status: accepted
+status: done
 
 ## The problem
 
@@ -169,47 +169,45 @@ seam, the config, the enrolment flow), it symlinks it exactly as wata-mac does.
 
 ## Implementation state
 
-Plan 0082 completes the shared-data slice: `Present.CardData`/`RowData`
-feed the framebuffer geometry, duplicate builders are removed, and the
-presentation oracle is part of `client-tests`. Independent legacy/shared
-reports match. An isolated commit tree passes server/framebuffer/terminal
-builds, client/UI-library checks, Mac compilation, all 32 framebuffer UI
-scenarios, the unchanged golden and native/ARM cross-build smoke on the
-unchanged committed compiler pin in its supported cold-frontend mode.
-Plan 0082 records that mode's bootstrap limitation and the separate
-provisional-toolchain checks; this is not a clean upstream fix or repin.
+The phone uses native UIKit screens throughout. PhoneContacts consumes
+Present.cards; PhoneThread consumes Present.rows and renders duration bars,
+delivery/stamps, playback controls/progress, native Favourite/Delete menus and
+Talk with capture levels. PhoneChrome supplies boot, setup, enrollment, error
+sentences and connection status. System typography, measured wrapped labels,
+Dynamic Type and the shell's safe-area container determine phone layout.
 
-The native contacts screen and its Sgola facade are implemented. A persistent
-UIScrollView shows Present cards with measured system text, Dynamic Type,
-accessible names/values/button roles and recognizer/VoiceOver activation.
-Standard and maximum accessibility-size simulator tests pass; the fixture's
-content grows from 327 to 793 points. Screenshots were inspected. Live
-`ios-smoke` logs in, receives Bob's message over sync and opens its conversation
-through the installed native contact action. Generated UIKit vet/cross-build and
-39 generator tests pass. Enrolment (including an inbound message over iroh)
-and push simulator gates pass; the push run needs the existing warm retry
-after a zero-output launch. These checks use the provisional ee2661c0 compiler
-with existing ticketed workarounds; they do not accept a repin.
+The macaudio control seam exposes generation-scoped pause/resume/stop and
+AVAudioTime sample-clock progress. Unique request tokens travel through tagged
+client actions, audio commands and completion/error events. PhonePlayback owns
+request identity and sends heard receipts only on successful completion. Native
+Talk retains the existing framework transmission path while joined. The phone
+re-finds the open conversation when sync reorders the roster; recording upload
+cannot move to a different conversation. Untagged completion cannot receipt a
+message.
 
-The retained patch/probe queues and the TUI smoke sender require the existing
-List-snapshot workaround on that compiler. Both clients catch supervised
-errors explicitly. The native callback projection failure was delivered as
-WATA-IOS-NATIVE-ACTION-CALLBACK; the action adapter uses the already supported
-registered-trampoline ABI. Runtime gotchas and ownership are in wata-ios.md.
-The reusable audio-control seam is implemented in macaudio: queued controls
-carry a playback generation, native progress reads AVAudioTime's sample clock,
-pause preserves the buffer/watchdog budget, and intentional stop returns an
-error rather than successful consumption. The backend suite passes with the
-race detector. The native quiet-tone probe confirms a frozen paused sample
-clock, resume, cancellation and subsequent playback. The native conversation now consumes that seam through unique tagged requests.
-Native duration bars, delivery/stamps, measured progress, pause/resume, Talk with
-recording levels and native favourite/delete menus are implemented. Simulator
-hierarchy, accessibility and retained-menu tests pass at standard and maximum
-text sizes. The live gate verifies inbound playback, pause/resume, sync-confirmed
-heard receipt and recording/send. All ten client checks pass; framebuffer golden
-and all 32 UI scenarios remain byte-identical. Native chrome, retained-stage
-retirement and copied-file cleanup remain open. Device PushToTalk and haptics
-remain hardware checks.
+The iOS retained stage, pixel/glyph pipeline, bitmap applets, keypad and wataui
+dependency are removed. Audio-thread/HTTP/iroh/syscall sources are symlinks;
+the Apple audio facade is shared with Mac. Phone-specific storage, enrollment,
+status, native screens and platform integration remain owned by iOS.
+
+Verification passes: all ten client checks; unchanged framebuffer golden and
+all 32 framebuffer UI scenarios; native/ARM framebuffer smoke; 40 generator
+tests; generated UIKit and iOS build checks; facade identity; backend tests
+with the race detector and a native sample-clock probe. The native-only
+simulator suite passes at standard and maximum accessibility sizes: contacts
+content grows from 327 to 793 points and thread content from 383 to 554.
+Screenshots were inspected. Live smoke verifies inbound playback, pause/resume,
+sync-confirmed heard receipt, Talk record/send and Favourite/Delete. Fresh
+setup/announce/approve/device-login and inbound iroh delivery pass; simulator
+push presentation and registration-failure handling pass.
+
+These checks use provisional ee2661c003ca644e076d24300d50bb9626ec0537 with
+existing ticketed workarounds. They do not accept a repin or establish a clean
+full-CI toolchain. Native callback, initializer-cycle and native-struct-slice
+reports were delivered to the compiler maintainer; their workarounds remain.
+Deleting the unused stage/probe queues does not verify their compiler tickets.
+The owner can now review the native phone surface in the simulator. Device
+PushToTalk, real APNs registration/delivery and hardware haptics remain separate.
 
 ## Out of scope
 

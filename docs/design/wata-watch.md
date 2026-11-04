@@ -43,10 +43,10 @@ them and they work — probed class by class before anything was built on
 them (22 of 23), and then proven by running wata-ios's entire stage test
 suite on the watch (`just watch-interptest`).
 
-So the client is the retained UIKit stage: `glyphs.scala` and
-`pixels.scala` are wata-ios's files unchanged, `iosstage.scala`,
-`display.scala` and `interptest.scala` are wata-ios's with the geometry
-made the panel's (below), and `go-pkgs/iosui` is reused as-is — it is
+So the client owns its retained UIKit stage: `glyphs.scala`, `pixels.scala`,
+`iosstage.scala`, `display.scala` and `interptest.scala` use the panel geometry
+(below). These are watch-owned files; the phone uses native screens and no longer
+carries their counterparts. `go-pkgs/iosui` is reused as-is — it is
 libdispatch, libobjc and CoreGraphics, none of which is iOS-specific.
 
 ## The entry point: `go-pkgs/watchshell`

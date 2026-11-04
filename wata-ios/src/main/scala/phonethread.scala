@@ -81,9 +81,9 @@ object PhoneThread:
     case None => None
 
   def create(): PhoneThreadUI =
-    val b = go.iosshell.containerBounds()
+    val b = PhoneUI.contentBounds()
     val root = go.uikit.getUIViewClass().alloc().initWithFrame(b)
-    root.setBackgroundColor(IosStage.color(Color.black))
+    root.setBackgroundColor(PhoneUI.color(Color.black))
     val target = go.iosui.newActionTarget("Thread", eventCb)
     val scroll = go.iosui.allocScrollAsView().initWithFrame(b)
     go.iosui.asScroll(scroll).setAlwaysBounceVertical(true)
@@ -98,12 +98,12 @@ object PhoneThread:
     go.iosui.releaseView(back)
     val talk = go.iosui.allocPressButtonAsView(target).initWithFrame(b)
     go.iosui.addPressEdges(talk, target, 2)
-    talk.setBackgroundColor(IosStage.color(Color.white))
+    talk.setBackgroundColor(PhoneUI.color(Color.white))
     go.iosui.setCornerRadius(talk, 16.0)
     root.addSubview(talk)
     go.iosui.releaseView(talk)
     val meter = go.uikit.getUIViewClass().alloc().initWithFrame(rect(16.0, 0.0, 0.0, 4.0))
-    meter.setBackgroundColor(IosStage.color(Palette.FAMILY))
+    meter.setBackgroundColor(PhoneUI.color(Palette.FAMILY))
     root.addSubview(meter)
     go.iosui.releaseView(meter)
     val status = go.iosui.allocLabelAsView().initWithFrame(b)
@@ -123,7 +123,7 @@ object PhoneThread:
       case None => create()
     ui.root.setHidden(!f.show)
     if f.show then
-      val b = go.iosshell.containerBounds()
+      val b = PhoneUI.contentBounds()
       val scale = go.uikit.getUIFontMetricsClass()
         .metricsForTextStyle("UICTFontTextStyleBody").scaledValueForValue(1.0)
       if ui.width != b.size.width || ui.height != b.size.height || ui.scale != scale ||
@@ -140,7 +140,7 @@ object PhoneThread:
       weight: Double, style: String, color: Int, width: Double): Double =
     val l = go.iosui.asLabel(v)
     l.setText(text)
-    l.setTextColor(IosStage.color(color))
+    l.setTextColor(PhoneUI.color(color))
     l.setNumberOfLines(0)
     l.setFont(go.uikit.getUIFontMetricsClass().metricsForTextStyle(style)
       .scaledFontForFont(go.uikit.getUIFontClass().systemFontOfSizeWeight(points, weight)))
@@ -151,7 +151,7 @@ object PhoneThread:
     b.setTitleForState(text, go.uikit.controlStateNormal)
     val l = b.titleLabel()
     l.setNumberOfLines(0)
-    b.setTitleColorForState(IosStage.color(color), go.uikit.controlStateNormal)
+    b.setTitleColorForState(PhoneUI.color(color), go.uikit.controlStateNormal)
     l.setFont(go.uikit.getUIFontMetricsClass().metricsForTextStyle("UICTFontTextStyleHeadline")
       .scaledFontForFont(go.uikit.getUIFontClass().systemFontOfSizeWeight(17.0, 0.6)))
     v.setFrame(rect(0.0, 0.0, width, 1000.0))
@@ -169,7 +169,7 @@ object PhoneThread:
         case Nil => clearing = false
     val w = b.size.width
     val h = b.size.height
-    ui.root.setFrame(b)
+    ui.root.setFrame(PhoneUI.contentFrame())
     val backW = if 112.0 * scale > w - 32.0 then w - 32.0 else 112.0 * scale
     val backH = setButton(ui.back, "Back", backW, Color.white)
     ui.back.setFrame(rect(16.0, 4.0, backW, backH + 12.0))
@@ -209,13 +209,13 @@ object PhoneThread:
           val barX = if r.own then w - 16.0 - barW else 16.0
           val barY = stampH + 8.0
           val bar = go.uikit.getUIViewClass().alloc().initWithFrame(rect(barX, barY, barW, 18.0))
-          bar.setBackgroundColor(IosStage.colorA(r.color, if r.unheard || r.own then 255 else 85))
+          bar.setBackgroundColor(PhoneUI.colorA(r.color, if r.unheard || r.own then 255 else 85))
           go.iosui.setCornerRadius(bar, 3.0)
           row.addSubview(bar)
           go.iosui.releaseView(bar)
           if r.unheard then
             val cap = go.uikit.getUIViewClass().alloc().initWithFrame(rect(barX, barY, 4.0, 18.0))
-            cap.setBackgroundColor(IosStage.color(0xffe0))
+            cap.setBackgroundColor(PhoneUI.color(0xffe0))
             row.addSubview(cap)
             go.iosui.releaseView(cap)
           deliveryDot(row, w - 11.0, barY + 1.0, Delivery.slotOne(r.delivery))
@@ -232,7 +232,7 @@ object PhoneThread:
           go.iosui.releaseView(action)
           val progressY = barY + 20.0
           val progress = go.uikit.getUIViewClass().alloc().initWithFrame(rect(barX, progressY, 0.0, 2.0))
-          progress.setBackgroundColor(IosStage.color(Color.white))
+          progress.setBackgroundColor(PhoneUI.color(Color.white))
           row.addSubview(progress)
           go.iosui.releaseView(progress)
           val moreH = if actionH + 10.0 < 44.0 then 44.0 else actionH + 10.0
@@ -312,11 +312,11 @@ object PhoneThread:
       val dot = go.uikit.getUIViewClass().alloc().initWithFrame(rect(x, y, 6.0, 6.0))
       val color = if slot == Delivery.SLOT_GREEN then 0x07e0
         else if slot == Delivery.SLOT_RED then 0xf800 else Color.midGray
-      dot.setBackgroundColor(IosStage.color(color))
+      dot.setBackgroundColor(PhoneUI.color(color))
       go.iosui.setCornerRadius(dot, 3.0)
       if slot == Delivery.SLOT_RING then
         val hole = go.uikit.getUIViewClass().alloc().initWithFrame(rect(1.5, 1.5, 3.0, 3.0))
-        hole.setBackgroundColor(IosStage.color(Color.black))
+        hole.setBackgroundColor(PhoneUI.color(Color.black))
         go.iosui.setCornerRadius(hole, 1.5)
         dot.addSubview(hole)
         go.iosui.releaseView(hole)

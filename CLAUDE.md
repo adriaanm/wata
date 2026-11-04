@@ -102,7 +102,7 @@ serve the compiler's own gate does not belong here.
 | `wata-fb/`         | app — the device client (framebuffer display, input, audio, LEDs)        |
 | `wata-tui/`        | app — the terminal client and admin REPL (host-side, no device layer)    |
 | `wata-mac/`        | app — the macOS client: wata-fb's bodies on the retained AppKit backend  |
-| `wata-ios/`        | app — the iOS client (plan 0044, simulator-first): the retained UIKit stage |
+| `wata-ios/`        | app — the iOS client: native UIKit screens over shared presentation data |
 | `wata-watch/`      | app — the standalone Apple Watch client: wata-ios's client under WatchKit |
 | `wataclient/`      | library — the portable Matrix client core, linked by `wata-fb`            |
 | `wataui/`          | library — the declarative view algebra and differ, backend-free           |

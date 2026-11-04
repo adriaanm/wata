@@ -65,10 +65,9 @@ it identifies the DEVICE's one channel, not the target.
 - `wata-ios/src/main/scala/iosui.scala` — the facade line.
 
 **The picker is deliberately NOT in this plan.** wata-ios has no
-settings surface at all — the touch keypad is ▲▼◀▶ BACK OK PTT, with no
-applet-switch key, so the shared settings applet is unreachable there —
-and inventing one is `ADULT-UX-NONHAPPY`'s work, not a side effect of
-this. Mode 2 is therefore reachable by config only until that lands,
+settings surface. Native contacts and conversation controls do not expose a
+picker; settings remain `ADULT-UX-NONHAPPY`'s work. Mode 2 is therefore
+reachable by config only until that lands,
 and the config key is the seam the picker will write. Mode 1, the
 default and the interesting half, is fully live.
 

@@ -1,20 +1,8 @@
 import language.experimental.saferExceptions
 
-/** The iOS client renders native contacts from portable presentation data.
- *  Boot and setup still use the retained UIKit stage.
- *
- *  UIKit owns the main thread and calls readyCb after creating its window.
- *  The ready hop paints boot before starting the session worker. The worker
- *  drains client, input, audio and PushToTalk events, then publishes immutable
- *  screen data or retained patches to main-queue callbacks. Native contacts
- *  cover the stage/keypad; their actions return conversation identities.
- *
- *  WATA_IOS_HS/USER/PASS provide login credentials; stored configuration
- *  supports later launches and the wata://configure enrolment flow.
- *  Printed screen/paint/native-contact lines and simulator hierarchy tests
- *  expose the rendered state. The interptest argv mode checks the retained
- *  interpreter and native screens without connecting to a server.
- */
+/** The iOS pump publishes immutable native screen data to UIKit's main queue.
+ *  Native actions resolve identities against the current snapshot; audio and
+ *  PushToTalk events pass through one worker-owned drain per frame. */
 object Main:
 
   /** the trampolines, minted ONCE at module init (the registration
@@ -55,10 +43,6 @@ object Main:
     go.iosshell.runApp(readyCb) // never returns
 
   def runInterptest(): Unit =
-    // (The stage-3 PRUNE-DANGLING-MODULE-INIT workaround — a no-op
-    // IosStage.submit(Nil) here — came out when the pump became `submit`'s
-    // real caller; the upstream ticket about pruning a def a module-init
-    // callback literal still calls remains open in sgola's queue.)
     val failures = InterpTest.run()
     // The verdict travels by the printed line: launchd owns the process's
     // exit, so the harness greps `interptest: PASS`/`FAIL` and terminates
@@ -77,15 +61,10 @@ object Main:
     if args.length > i && args(i) != "" then out = args(i)
     out
 
-/** one pump step's carried state — wata-mac's PumpSt verbatim (the wata
- *  applet state, the last tree, the two-step quit's arm window, the frame
- *  clock, the quit edge, the outbox marks, and the notify marks). */
+/** Worker-owned session state, clock, outbox markers and arrival policy. */
 case class PumpSt(
   wata: WataState,
-  last: Option[View],
-  quitArm: scala.Double,
   lastMs: Long,
-  quit: Boolean,
   unsent: List[String],
   undelivered: List[String],
   marks: NotifyState
@@ -94,55 +73,23 @@ case class PumpSt(
 object Pump:
 
   val FRAME_MS: Long = 33L
-  val QUIT_ARM_S: scala.Double = 2.0
 
   /** the config the ready trampoline picks up (the callback literal captures
-   *  nothing — module cells are its reach, IosStage's applyCb idiom). */
+   *  nothing — the worker publishes configuration in this cell). */
   private val cfgC: sgo.Atomic[Option[ClientConfig]] = sgo.atomic(None)
-  /** the stage's root and scale, for the paint probe. */
-  private val rootC: sgo.Atomic[Option[go.uikit.UIView]] = sgo.atomic(None)
-  private val scaleC: sgo.Atomic[Int] = sgo.atomic(1)
-  /** the screens whose paint probes are still queued, oldest first — a QUEUE
-   *  rather than a cell because two screen changes can both land before the
-   *  first probe's trampoline runs. On a slow launch boot and contacts do
-   *  exactly that, and a single cell then labelled the BOOT frame's probe
-   *  "contacts" and lost the boot line altogether: `paint contacts lit=8/202`,
-   *  with 202 the boot frame's own probe count, and ios-smoke failing with
-   *  MISSING for a paint that had happened (2026-08-19). */
-  // WORKAROUND [SYNCHRONIZER-FAMILY-ELEMENT-CARRIER]: restore the direct
-  // Atomic[List[String]] once its update callback keeps the concrete carrier.
-  private case class ProbeQueue(values: List[String])
-  private val probeQC: sgo.Atomic[ProbeQueue] = sgo.atomic(ProbeQueue(Nil))
-  /** the last screen name printed (one `screen` line per change). */
   private val screenC: sgo.Atomic[String] = sgo.atomic("")
-
-  /** the paint-probe trampoline: renders the live stage on the main queue
-   *  AFTER the published frames applied (one serial queue, publish order). */
-  val probeCb: go.Uintptr = go.callback(() => Pump.runProbe())
 
   def setConfig(cfg: ClientConfig): Unit = cfgC.set(Some(cfg))
 
   def initial(clock: Clock): PumpSt =
-    PumpSt(WataLogic.initial(), None, 0.0, clock.nowUnixMillis(), false, Nil, Nil,
+    PumpSt(WataLogic.initial(), clock.nowUnixMillis(), Nil, Nil,
       Notify.initial())
-
-  def scale(): scala.Int =
-    var out = IosStr.num(go.sys.getenv("WATA_IOS_SCALE"), 2)
-    if out < 1 then out = 1
-    out
 
   def connectMs(): Long = IosStr.num(go.sys.getenv("WATA_IOS_CONNECT_MS"), 30000).toLong
 
   // ---- the ready hop (main thread, inside UIApplicationMain) ----------------
 
   def onReady(): Unit =
-    val sc = scale()
-    scaleC.set(sc)
-    val pool = go.iosui.poolPush()
-    val root = IosStage.create(sc, true)
-    go.iosui.poolPop(pool)
-    go.iosshell.adoptRoot(root)
-    go.iosshell.addKeypad()
     // APNs (plan 0065 tier 2): permission, the notification-centre delegate
     // and registerForRemoteNotifications. Here rather than in the shell's
     // launch callback so `interptest` never raises a permission prompt.
@@ -160,21 +107,10 @@ object Pump:
     // working walkie-talkie meanwhile, minus the system talk button.
     if PttChan.enabled() then go.iosshell.pttStart()
     else println("ptt: disabled by WATA_IOS_PTT=0")
-    rootC.set(Some(root))
-    // Paint the boot screen NOW, inline (this is the UIKit thread): the
-    // session's connect wait runs behind a painted "starting up..." frame.
-    // The pump's first frame then root-PSets over it.
-    val pool2 = go.iosui.poolPush()
-    IosStage.setTree(bootTree())
-    go.iosui.poolPop(pool2)
+    PhoneChrome.submit(PhoneChrome.boot())
+    PhoneChrome.applyFrame()
     noteScreen("boot")
     sgo.spawn(() => Pump.session())
-
-  /** the pre-session boot screen: the same body the pump would build before
-   *  `everLive`, from an initial state and an empty context. */
-  def bootTree(): View =
-    WataLogic.bodyBoot(NetStatus.poll(Disconnected()), Disconnected(),
-      false, false, false, NetStatus.clockOk())
 
   // ---- the session ----------------------------------------------------------
 
@@ -202,7 +138,10 @@ object Pump:
 
   def session(): Unit =
     try sessionLoop()
-    catch case e: Exception => println("wata-ios: session failed: " + e.getMessage)
+    catch case e: Exception =>
+      PhonePlayback.stopAll()
+      PhoneChrome.submit(PhoneChrome.error("Wata could not continue. Reopen the app to try again."))
+      println("wata-ios: session failed: " + e.getMessage)
 
   def sessionLoop(): Unit throws Exception =
     var looping = true
@@ -244,34 +183,17 @@ object Pump:
    *  way out is being configured. */
   def setupWait(): Boolean =
     noteScreen("setup")
+    PhoneChrome.submit(PhoneChrome.setup())
     Enrol.openSetupOnce()
-    var old = bootTree()
     var going = true
     while going do
       val u = go.iosshell.takeURL()
       if u != "" && Enrol.handleConfigure(u) then going = false
       else
-        // Drain keys even here: an undrained queue is a backlog that would
-        // replay into the session the moment setup completes (the watch's
-        // setupWait had exactly this, found on hardware 2026-08-23).
-        var packed = go.iosshell.nextKey()
-        while packed >= 0 do
-          packed = go.iosshell.nextKey()
-        val v = setupTree()
-        patchTo(old, v)
-        old = v
+        val action = PhoneChrome.takeAction()
+        if action == "setup" then PhoneChrome.openAdmin(action)
         IosCaps.clock().sleepMs(200L)
     true
-
-  def setupTree(): View =
-    val l1 = "set up wata"
-    val l2 = "tap Add this phone on the"
-    val l3 = "family admin page (Safari)"
-    VGroup(
-      Keyed("title", VText(0, 0, "WATA", Color.cyan)) ::
-        Keyed("head", VText(FbPaint.centerCol(l1), 4, l1, Color.white)) ::
-        Keyed("sub1", VText(FbPaint.centerCol(l2), 6, l2, Color.midGray)) ::
-        Keyed("sub2", VText(FbPaint.centerCol(l3), 7, l3, Color.midGray)) :: Nil)
 
   /** one non-blocking look at the URL queue, from the pump loop: a configure
    *  link mid-session (re-pairing to a new server) restarts the session. */
@@ -314,11 +236,9 @@ object Pump:
       // the session can go live AFTER the connect window — an enrol approve
       // landing mid-pump does exactly that — so the ready line also arms here.
       var readyLate = live
-      // A rejected session ends the pump; there is no sheet to bounce to
-      // yet, so the printed line is the surface (ADULT-UX-NONHAPPY's iOS
-      // half owns the ask-again arc). The two-step quit edge only ever
-      // re-arms: an iOS app does not terminate itself.
-      while !st.quit && !isRejected(h.connection()) && !restartC.get() do
+      // A rejection ends this session and shows native error chrome.
+      // Account recovery belongs to the settings/recovery surface.
+      while !isRejected(h.connection()) && !restartC.get() do
         pollUrl()
         val took = h.waitEvent(FRAME_MS)
         st = frame(h, clock, evts, st)
@@ -328,7 +248,11 @@ object Pump:
       PhonePlayback.stopAll()
       audioCmds.send(AcQuit())
     }
-    if isRejected(h.connection()) then println("rejected")
+    if isRejected(h.connection()) then
+      PhoneContacts.submit(false, Nil)
+      PhoneThread.submit(PhoneThread.empty())
+      PhoneChrome.submit(PhoneChrome.error("Your account was rejected. Check your family setup."))
+      println("rejected")
 
   def isRejected(c: ConnectionState): Boolean = c match
     case _: ConnAuthRejected => true
@@ -336,50 +260,38 @@ object Pump:
 
   // ---- one frame ------------------------------------------------------------
 
-  /** one frame: UI events -> flash/outbox, keys -> input, audio events, tick,
-   *  body, diff, publish — wata-mac's frame minus the mac chrome. */
+  /** Drain events, resolve native actions, advance audio/PTT, then publish screen data. */
   def frame(h: Handle, clock: Clock, evts: sgo.Chan[AudioEvt], st0: PumpSt): PumpSt =
     val nowMs = clock.nowUnixMillis()
     val dt = clampDt(nowMs - st0.lastMs).toDouble / 1000.0
-    var st = PumpSt(st0.wata, st0.last, st0.quitArm, nowMs, st0.quit, st0.unsent, st0.undelivered, st0.marks)
+    var st = PumpSt(st0.wata, nowMs, st0.unsent, st0.undelivered, st0.marks)
     st = drainUiEvents(h, st)
     val snap = h.snapshot()
     val conn = h.connection()
     val net = NetStatus.poll(conn)
-    NetStatus.logTransition(net, conn, NetStatus.clockOk())
+    NetStatus.logTransition(conn, NetStatus.clockOk())
     NetStatus.logSnapshot(snap, conn)
     persistSession(h.client)
-    if NetStatus.takePipeArrival() then Runtime.retryNow(h.client)
-    val ctx = FrameCtx(snap, conn, net, h.client, h.client.audioCmds, evts,
-      st.unsent, st.undelivered, st.quitArm > 0.0)
+    val ctx = FrameCtx(snap, conn, h.client, h.client.audioCmds, evts)
+    st = withWata(st, WataLogic.reconcile(st.wata, ctx))
     st = openNativeContact(st, ctx)
     st = nativeThreadInputs(st, ctx)
-    st = applyKeys(st, ctx)
+    val chromeAction = PhoneChrome.takeAction()
+    if chromeAction == "boot" then Runtime.retryNow(h.client)
+    else if chromeAction == "enrol" || chromeAction == "setup" then PhoneChrome.openAdmin(chromeAction)
     st = drainAudio(st, ctx)
     st = pushStep(h, st, ctx, nowMs)
     st = PttChan.step(h, st, ctx, nowMs)
     st = notifyStep(h, st, snap)
     PhonePlayback.step()
-    st = PumpSt(WataLogic.update(st.wata, dt, ctx), st.last, tickArm(st.quitArm, dt),
-      st.lastMs, st.quit, st.unsent, st.undelivered, st.marks)
-    val name = screenName(st.wata)
-    val nativeContacts = name == "contacts"
-    val nativeThread = name == "conversation"
+    st = PumpSt(WataLogic.update(st.wata, dt, ctx), st.lastMs, st.unsent, st.undelivered, st.marks)
+    val chrome = PhoneChrome.forSession(snap, conn, net)
+    val name = if chrome.mode != "" then chrome.mode else screenName(st.wata)
     val cards = Present.cards(snap, nowMs, st.wata.playingRoom, st.unsent, st.undelivered)
-    if !nativeContacts && !nativeThread then
-      val v = WataLogic.body(st.wata, snap, net, conn, st.quitArm > 0.0,
-        st.unsent, st.undelivered,
-        NetStatus.everLive(), FbCaps.transportUnavailable(),
-        WataLogic.enrolSnap(ctx, NetStatus.everLive()), Enrol.provisioning(),
-        NetStatus.clockOk(), nowMs)
-      st.last match
-        case old: Some[View] => patchTo(old.value, v)
-        case None => IosStage.submitTree(v)
-      st = PumpSt(st.wata, Some(v), st.quitArm, st.lastMs, st.quit,
-        st.unsent, st.undelivered, st.marks)
-    PhoneContacts.submit(nativeContacts, cards)
-    PhoneThread.submit(threadFrame(nativeThread, st, snap, nowMs))
-    noteScreen(screenName(st.wata))
+    PhoneContacts.submit(name == "contacts", cards)
+    PhoneThread.submit(threadFrame(name == "conversation", st, snap, nowMs))
+    PhoneChrome.submit(chrome)
+    noteScreen(name)
     st
 
   /** Resolve identity against the current snapshot, not a stale row index. */
@@ -394,9 +306,9 @@ object Pump:
         cs match
           case h :: t =>
             if Present.convKey(h) == key then
-              val selected = WataLogic.withSel(st.wata, i, 0)
-              out = PumpSt(WataLogic.enterConversation(selected, ctx), st.last,
-                st.quitArm, st.lastMs, st.quit, st.unsent, st.undelivered, st.marks)
+              val selected = WataLogic.withSel(st.wata, i)
+              out = PumpSt(WataLogic.enterConversation(selected, ctx),
+                st.lastMs, st.unsent, st.undelivered, st.marks)
               going = false
             else
               i += 1
@@ -410,7 +322,9 @@ object Pump:
     if talk != 0 then
       if talk > 0 then st = PhonePlayback.cancel(st)
       if talk < 0 && !st.wata.pttHeld && PttChan.routing() then PhoneThread.recordingDone()
-      go.iosshell.pushKey(IosKeys.PTT, if talk > 0 then 1 else 0)
+      val edge: KeyState = if talk > 0 then Pressed() else Released()
+      if PttChan.routing() then requestTransmit(edge)
+      else st = withWata(st, WataLogic.pttInput(st.wata, edge, ctx))
     var going = true
     while going do
       PhoneThread.nextAction() match
@@ -461,34 +375,8 @@ object Pump:
           nativeStatus(st.wata), nowMs)
       case None => PhoneThread.empty()
 
-  def patchTo(old: View, v: View): Unit =
-    val ps = Diff.diff(old, v)
-    if lenPatches(ps) > 0 then IosStage.submitScript(ps)
-
-  def lenPatches(ps: List[Patch]): Int =
-    var n = 0
-    var cur = ps
-    var going = true
-    while going do
-      cur match
-        case _ :: t =>
-          n += 1
-          cur = t
-        case Nil => going = false
-    n
-
   def clampDt(raw: Long): Long =
     if raw < 0L then 0L else if raw > 1000L then 1000L else raw
-
-  /** the quit confirmation ages out (0 = unarmed). */
-  def tickArm(arm: scala.Double, dt: scala.Double): scala.Double =
-    var out = arm
-    if arm > 0.0 then
-      out = arm - dt
-      if out < 0.0 then out = 0.0
-    out
-
-  // ---- the screen line + the paint probe ------------------------------------
 
   def screenName(s: WataState): String =
     if !NetStatus.everLive() then "boot"
@@ -496,73 +384,8 @@ object Pump:
       case _: VContacts     => "contacts"
       case _: VConversation => "conversation"
 
-  /** enqueue a probe for `name` and ask the main queue to run it. One probe
-   *  per queued name, in submission order, so the two cannot be confused. */
-  def queueProbe(name: String): Unit =
-    probeQC.update(l => ProbeQueue(appended(l.values, name)))
-    go.iosui.onMain(probeCb)
-
-  def appended(l: List[String], s: String): List[String] = l match
-    case h :: t => h :: appended(t, s)
-    case Nil    => s :: Nil
-
-  def concat(a: List[String], b: List[String]): List[String] = a match
-    case h :: t => h :: concat(t, b)
-    case Nil    => b
-
-  /** the oldest queued screen name, or "" when the queue is empty (which the
-   *  caller reads as "whatever is on screen now").
-   *
-   *  Take-all then put-back-the-rest, because the dialect refuses CAS on a
-   *  boxed cell and `update`'s function must be pure — so there is no "swap
-   *  and tell me the head". One producer (the pump) and one consumer (the main
-   *  queue) make that safe: a name pushed during the gap lands in `l` and is
-   *  concatenated AFTER the older tail, so arrival order holds. */
-  def nextProbe(): String =
-    val taken = probeQC.getAndSet(ProbeQueue(Nil)).values
-    taken match
-      case h :: t =>
-        probeQC.update(l => ProbeQueue(concat(t, l.values)))
-        h
-      case Nil => ""
-
-  /** print `screen <name>` on change and queue a paint probe for it — the
-   *  probe runs on the main queue AFTER the frame that changed it applied. */
   def noteScreen(name: String): Unit =
-    if screenC.getAndSet(name) != name then
-      println("screen " + name)
-      queueProbe(name)
-
-  /** render the live stage offscreen and count non-black pixels over a
-   *  coarse grid (stopping early — each probe is a full layer render). Every
-   *  screen draws SOMETHING light on the black stage, so lit=0 means UIKit
-   *  painted nothing where a tree was submitted. */
-  def runProbe(): Unit =
-    var name = nextProbe()
-    if name == "" then name = screenC.get()
-    val root =
-      if name == "contacts" then PhoneContacts.probeRoot()
-      else if name == "conversation" then PhoneThread.probeRoot()
-      else rootC.get()
-    probeRoot(root, name)
-
-  def probeRoot(root: Option[go.uikit.UIView], name: String): Unit = root match
-    case r: Some[go.uikit.UIView] =>
-      val sc = scaleC.get()
-      var lit = 0
-      var probes = 0
-      var y = 4
-      while y < 128 && lit < 8 do
-        var x = 2
-        while x < 160 && lit < 8 do
-          val c = go.iosui.renderPixel(r.value, x * sc + sc / 2, y * sc + sc / 2)
-          probes += 1
-          if c > 0 then lit += 1
-          x += 12
-        y += 8
-      // the screen this probe was QUEUED for, not whatever is current now.
-      println("paint " + name + " lit=" + lit + "/" + probes)
-    case None => ()
+    if screenC.getAndSet(name) != name then println("screen " + name)
 
   // ---- the two mailbox drains ------------------------------------------------
 
@@ -590,7 +413,7 @@ object Pump:
       PttChan.notePlayFailed()
       withWata(st, WataLogic.notifyPlayError(st.wata, pe.fetchFailed))
     case ob: EvOutbox =>
-      PumpSt(st.wata, st.last, st.quitArm, st.lastMs, st.quit, ob.unsent, ob.undelivered, st.marks)
+      PumpSt(st.wata, st.lastMs, ob.unsent, ob.undelivered, st.marks)
     case _ => st // EvConn -> h.connection(), EvSnapshot -> h.snapshot()
 
   /** the audio thread's `AudioEvt` queue, ONCE per frame. The echo events
@@ -669,7 +492,7 @@ object Pump:
     if idx < 0 then st
     else
       WataLogic.ackOutbox(ctx, idx)
-      withWata(st, WataLogic.enterConv(WataLogic.withSel(st.wata, idx, 0), idx))
+      withWata(st, WataLogic.enterConv(WataLogic.withSel(st.wata, idx), idx, roomId))
 
   def indexOfRoom(xs: List[Conversation], roomId: String, i: scala.Int): scala.Int = xs match
     case h :: t => indexOfRoomStep(h, t, roomId, i)
@@ -691,7 +514,7 @@ object Pump:
   def notifyStep(h: Handle, st0: PumpSt, snap: StateSnapshot): PumpSt =
     val r = Notify.step(st0.marks, snap)
     val badge = Notify.totalUnplayed(snap)
-    var st = PumpSt(st0.wata, st0.last, st0.quitArm, st0.lastMs, st0.quit,
+    var st = PumpSt(st0.wata, st0.lastMs,
       st0.unsent, st0.undelivered, r.marks)
     var cur = r.arrivals
     var going = true
@@ -718,69 +541,13 @@ object Pump:
       "\" badge=" + badge
 
   def withWata(st: PumpSt, w: WataState): PumpSt =
-    PumpSt(w, st.last, st.quitArm, st.lastMs, st.quit, st.unsent, st.undelivered, st.marks)
+    PumpSt(w, st.lastMs, st.unsent, st.undelivered, st.marks)
 
   // ---- input ----------------------------------------------------------------
 
-  /** drain the keypad into the applet — and run the two-step quit edge as
-   *  the device loop does, though on iOS the confirmed edge only ends the
-   *  session loop (an app does not self-terminate). The queue carries
-   *  IosKeys codes: the buttons are the model, no translation table.
-   *
-   *  ONE key is not applied directly: while a PushToTalk channel is joined
-   *  the PTT button REQUESTS a transmission instead (ptt.scala), and the
-   *  recording starts when the framework says the transmission is live and
-   *  the audio session is activated. Same path as the system talk button,
-   *  and the system UI cannot fall out of step with what is recording. */
-  def applyKeys(st0: PumpSt, ctx: FrameCtx): PumpSt =
-    var st = st0
-    var going = true
-    while going do
-      val packed = go.iosshell.nextKey()
-      if packed < 0 then going = false
-      else
-        val k = packed / 4
-        if k != IosKeys.NONE && k <= IosKeys.PTT then
-          val ks = stateOf(packed % 4)
-          if k == IosKeys.PTT && Shell.isPressed(ks) then st = PhonePlayback.cancel(st)
-          if k == IosKeys.PTT && PttChan.routing() then requestTransmit(ks)
-          else st = applyKey(st, KeyEvent(keyOf(k), ks), ctx)
-    st
-
-  /** the on-screen PTT button while a channel is joined: press asks the
-   *  framework to transmit, release asks it to stop. A repeat is neither. */
+  /** Both native Talk and system Talk retain the framework transmission path. */
   def requestTransmit(ks: KeyState): Unit = ks match
-    case Pressed()  => go.iosshell.pttTransmit(true)
+    case Pressed() => go.iosshell.pttTransmit(true)
     case Released() => go.iosshell.pttTransmit(false)
-    case _          => ()
+    case _ => ()
 
-  def keyOf(code: scala.Int): Key =
-    if code == IosKeys.UP then KUp()
-    else if code == IosKeys.DOWN then KDown()
-    else if code == IosKeys.LEFT then KLeft()
-    else if code == IosKeys.RIGHT then KRight()
-    else if code == IosKeys.ENTER then KEnter()
-    else if code == IosKeys.BACK then KBack()
-    else if code == IosKeys.PTT then KPtt()
-    else KUnknown()
-
-  def stateOf(phase: scala.Int): KeyState =
-    if phase == 1 then Pressed()
-    else if phase == 2 then Repeat()
-    else Released()
-
-  def applyKey(st: PumpSt, ev: KeyEvent, ctx: FrameCtx): PumpSt =
-    val edge = isQuitEdge(st.wata, ev)
-    var quit = st.quit
-    var arm = st.quitArm
-    if edge && arm > 0.0 then quit = true
-    if edge then arm = QUIT_ARM_S
-    PumpSt(WataLogic.handleInput(st.wata, ev.key, ev.state, ctx), st.last, arm, st.lastMs, quit,
-      st.unsent, st.undelivered, st.marks)
-
-  def isQuitEdge(s: WataState, ev: KeyEvent): Boolean =
-    Shell.isPressed(ev.state) && Shell.isBackKey(ev.key) && isContacts(s.view)
-
-  def isContacts(v: WataView): Boolean = v match
-    case _: VContacts => true
-    case _            => false

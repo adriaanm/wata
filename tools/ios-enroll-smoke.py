@@ -63,11 +63,13 @@ BASE = f"http://127.0.0.1:{PORT}"
 
 EXPECT = [
     r"screen setup",
+    r"native chrome mode=setup title=Set up Wata",
+    r"native chrome mode=enrol title=Add this phone",
     r"enrol: configured",
     r"enrol: announce .* -> 200",
     r"session restarting \(configured\)",
     r"ready @phone:",
-    r"paint contacts lit=[1-9]",
+    r"native contacts rows=[1-9]",
     simrun.NOTED_RE,
 ]
 # NOT "login failed": the pre-approve session legitimately fails its first
@@ -276,7 +278,7 @@ def main():
                     acted["approve"] = True
                     threading.Thread(target=approve_when_pending,
                                      daemon=True).start()
-                if not acted["inbound"] and "paint contacts lit=" in line:
+                if not acted["inbound"] and "native contacts rows=" in line:
                     acted["inbound"] = True
                     threading.Thread(target=send_inbound, daemon=True).start()
                 if sent["arrived"] is None and re.search(simrun.NOTED_RE, line):

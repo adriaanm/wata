@@ -8,31 +8,12 @@ alice's credentials in the environment (`SIMCTL_CHILD_*` is how simctl
 hands env vars to the app). The assertion surface is the app's own printed
 lines (launchd owns the process exit, the interptest rule):
 
-    screen boot / paint boot lit=<n>      the boot screen ("starting up...")
-                                          painted BEFORE the session connects
-                                          — the ready hop draws it, and the
-                                          offscreen render probe counts lit
-                                          pixels on the live stage
-    ready @alice:localhost                the login round-trip succeeded
-    screen contacts / paint contacts …    the post-login applet (the contact
-                                          list) painted — plan 0044's "the
-                                          login applet paints", the applet a
-                                          login lands on
-    notify: noted "…" … badge=<n>         INBOUND (plan 0065): once the
-                                          contact list has painted, bob sends
-                                          a voice message into the family room
-                                          from a host-side wata-tui, and the
-                                          app's sync must see it arrive. The
-                                          default notify mode is QUIET and iOS
-                                          has no banner, so this printed
-                                          decision line is the whole arrival
-                                          surface — assert it, not a sound.
-                                          The leg is TIMED: the delay from
-                                          bob's `sent` to that line must stay
-                                          inside simrun.LATENCY_BUDGET_S, so a
-                                          delivery that slid from seconds to a
-                                          minute fails the gate instead of
-                                          passing it as "eventually".
+Native boot applies before the session starts; native contacts report their
+hierarchy after login. Bob sends a voice message mid-session; sync must report
+it within simrun.LATENCY_BUDGET_S. The installed native contact/thread actions
+then play, pause and resume it, confirm its heard receipt through sync, record
+and send through Talk, and Favourite/Delete the new disposable test message.
+Screenshots complement the native hierarchy and action tests in interptest.
 
 Modelled on tools/mac-smoke.py's server handling; the simulator legs ride
 tools/simrun.py (shared device, verdict-keyed retry) and the build reuses
@@ -66,14 +47,12 @@ BASE = f"http://127.0.0.1:{PORT}"
 # MULTILINE, and console-pty lines can carry a stray \r.
 EXPECT = [
     r"screen boot",
-    r"paint boot lit=[1-9]",
+    r"native chrome mode=boot title=Starting Wata",
     r"ready @alice:localhost",
     r"screen contacts",
-    r"paint contacts lit=[1-9]",
     r"native contacts rows=[1-9]",
     r"native contacts tap key=",
     r"screen conversation",
-    r"paint conversation lit=[1-9]",
     r"native thread rows=[1-9]",
     r"native thread paused key=",
     r"native thread resumed key=",
@@ -198,7 +177,7 @@ def main():
         lines, elapsed, missing = simrun.launch_expect_verdict(
             sc, udid, APP, BUNDLE_ID, EXPECT, done_res=DONE_RES, timeout=120,
             screenshot=APP.parent / "smoke-screen.png",
-            on_match=[(r"paint contacts lit=", send_inbound),
+            on_match=[(r"native contacts rows=", send_inbound),
                       (simrun.NOTED_RE, mark_arrival)])
         print(f"ios-smoke: launch-to-verdict {elapsed:.2f}s")
         sent_done.wait(180)
@@ -216,7 +195,7 @@ def main():
         print("ios-smoke: PASS — wata-ios booted in the simulator, painted "
               "the boot screen, logged in, painted native contacts, saw "
               "bob's message over sync, played/paused/resumed it, confirmed its receipt, "
-              "then recorded and sent through the native talk button")
+              "then recorded/sent through Talk and confirmed Favourite/Delete through sync")
     finally:
         simrun.shutdown(sc, udid)
         stop_server(proc, log)

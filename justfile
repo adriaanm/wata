@@ -500,7 +500,7 @@ ios-hello *FLAGS:
 
 # the plan-0044 stage-3 gate: `wata-ios interptest` in the simulator — sgo
 # emits the app, the emitted module cross-builds for the simulator, and the
-# retained UIKit interpreter's suite runs on the shared device (verdict = the
+# native UIKit hierarchy/action suite runs on the shared device (verdict = the
 # printed `interptest: PASS`, the wata-mac discipline). Needs Xcode + an iOS
 # simulator runtime; not in ci.
 #   just ios-interptest --only run    # one stage
@@ -534,9 +534,9 @@ ios-push-smoke:
 
 
 # the plan-0069 stage gate: `wata-watch interptest` on the watch simulator —
-# the SAME suite ios-interptest runs (interptest.scala copied over, one PTT
-# case dropped), so a green run says the retained stage, wataui's differ and
-# the render probes behave on watchOS exactly as on iOS.
+# the watch-owned retained stage suite. A green run checks wataui's differ,
+# semantic-stage mutation and render probes on watchOS. The phone uses a
+# separate native UIKit hierarchy/action suite.
 # Needs Xcode + a watchOS simulator runtime; not in ci.
 #   just watch-interptest --only run  # one stage
 watch-interptest *FLAGS:

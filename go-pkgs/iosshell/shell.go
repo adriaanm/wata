@@ -5,7 +5,7 @@
 // discipline — with one structural inversion UIKit forces:
 //
 //   AppKit lets Start build the window BEFORE the runloop, so macshell's
-//   Sgola main goes Start → build stage → AdoptRoot → RunApp. UIKit builds
+//   Sgola main goes Start → build native views → AdoptRoot → RunApp. UIKit builds
 //   the UI inside application:didFinishLaunchingWithOptions:, which fires
 //   INSIDE UIApplicationMain — and UIApplicationMain never returns. So here
 //   the main goes Start → RunApp(ready), and everything after (stage
@@ -78,7 +78,7 @@ var (
 
 	// URLs delivered to application:openURL:options: (the wata:// scheme,
 	// Info.plist's CFBundleURLTypes), oldest first. The app polls TakeURL
-	// once per frame — same shape as the keypad queue.
+	// once per frame.
 	urlQueue []string
 )
 
@@ -166,7 +166,7 @@ func didFinishLaunching() {
 	w.MakeKeyAndVisible()
 	// The container is NOT the controller's view but a subview capped to
 	// the window's safe area, so nothing the app sizes from
-	// ContainerBounds — the stage or the keypad — renders under the
+	// ContainerBounds — native phone screens — renders under the
 	// notch/status bar or the home indicator. The window's insets are
 	// valid once it is key and attached to a screen; a device with no
 	// insets reads zero and the container spans the full view.
@@ -194,7 +194,7 @@ func didFinishLaunching() {
 }
 
 // ContainerBounds is the root container's bounds (points, zero origin) —
-// what the app sizes its stage from. Valid once `ready` has run.
+// what the app sizes its screens from. Valid once `ready` has run.
 func ContainerBounds() uikit.CGRect {
 	mu.Lock()
 	cv := container

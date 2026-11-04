@@ -1,9 +1,4 @@
-# sgo.build (schema: see the sgola tree's core/sgo.build). wata-ios is an APP
-# over core + json + wataclient + wataui: the iOS client (plan 0044),
-# wata-mac's architecture with UIKit under it — wata-fb's screen bodies
-# (copied in, honest duplication) on the retained UIKit stage, real audio
-# via the shared macaudio backend, and native contacts consuming Present data.
-# The retained screens still use the shell's touch keypad.
+# Native UIKit phone screens over the portable client, with the shared audio backend.
 mode app
 emitname wata-ios
 binname wata-ios

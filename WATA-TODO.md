@@ -156,9 +156,10 @@ blocks + git log; each entry cites where it was recorded.*
   passes an erased `sgolaCallable1Func` to a native Go `func(int)` parameter
   in the iOS action adapter. The report is delivered to the maintainer inbox.
   Contacts use the existing registered `go.callback` trampoline ABI; verify
-  the direct callback shape before removing its marker. The retained iOS
-  patch/probe queues and TUI conversation/network listings also use the
-  existing ticketed immutable List snapshots.
+  the direct callback shape before removing its marker. The TUI conversation/
+  network listings also use the existing ticketed immutable List snapshots.
+  The retired iOS stage/probe consumers are removed; this does not verify a
+  compiler fix.
 
 
 - **`GOMOD-STAGE-NO-MVS`** (filed 2026-08-27, sgola inbox) — sgo's

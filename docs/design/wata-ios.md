@@ -1,23 +1,11 @@
-# wata-ios — the iOS client (simulator-first)
+# wata-ios — the native phone client
 
-wata-ios is wata-mac's architecture with UIKit under it (plan 0044):
-Sgola bodies over a facade on generated UIKit bindings
-(`go-pkgs/appleptt/uikit`), a thin Go shell owning the platform entry
-point (`go-pkgs/iosshell`), glue for what a facade cannot say
-(`go-pkgs/iosui`), and the same wataui dep. **Read
-[wata-mac.md](wata-mac.md) first** — every mechanism described there
-(the retained interpreter's element table and patch walk, the threading
-rule, the flat-patch-list frame handoff, the purity rule, the pump's
-frame shape and its one-drain rule) holds here unchanged; this doc
-records only what UIKit changes. The module holds the retained
-interpreter (`iosstage.scala`) with its `interptest` argv mode, and
-wata-fb's screen bodies on it (plan 0044 stage 4): `applets.scala`,
-`display.scala`, `input.scala`, `netstatus.scala`, `paint.scala` and
-`syscall.scala` are COPIES of wata-fb's files (honest duplication per
-the plan's out-of-scope ruling — wata-mac symlinks them, wata-ios does
-not; a re-copy that stops compiling against `stubs.scala` is the
-tripwire keeping the duplicate in step), and `main.scala` is wata-mac's
-pump with the mac-only seams swapped.
+The phone consumes wataclient's presentation data and composes UIKit views in
+Sgola. The Go shell owns UIApplicationMain, lifecycle callbacks, APNs and
+PushToTalk framework integration. Generated Apple bindings and reusable iosui
+adapters expose native mechanisms; Sgola owns layout, identity and behavior.
+The app links core, json and wataclient. It has no wataui dependency, bitmap
+screen bodies, retained semantic stage, handset settings applets or keypad.
 
 ## Native screen boundary (plan 0079)
 
@@ -25,7 +13,7 @@ The contacts screen is native. `PhoneContacts` consumes `Present.cards` from
 wataclient and lays out palette-coloured cards in a persistent `UIScrollView`.
 System fonts scale through `UIFontMetrics`; wrapped-label measurements determine
 card heights and scroll extent. The shell's safe-area container bounds the root.
-The native root covers the keypad while contacts are visible. Boot and setup still use the retained stage and keypad described below.
+A shared native connection strip sits above the screen content.
 
 The frame worker publishes immutable data; a registered main-queue trampoline
 owns UIKit composition and reads. Cards expose accessible names, state/unheard
@@ -49,12 +37,10 @@ at standard and maximum accessibility text sizes, compares measured extents and
 saves screenshots. `ios-smoke` logs in, receives Bob's audio over sync, invokes
 the installed native contact action and verifies the native conversation actions.
 
-The current compiler still needs ticketed immutable snapshots around the retained
-stage's patch queue and the pump's probe queue. The session catches supervised
-errors explicitly. A direct native `func(int)` callback fails at emitted-Go build
+The session catches supervised errors explicitly. A direct native `func(int)`
+callback fails at emitted-Go build
 on the provisional compiler (`WATA-IOS-NATIVE-ACTION-CALLBACK`); the runtime
 adapter uses the existing process-lifetime `go.callback` trampoline ABI.
-Native chrome and copy retirement remain separate work.
 Simulator checks do not establish device PushToTalk behavior.
 
 ## Native conversation
@@ -99,50 +85,49 @@ The provisional compiler needs an inline frame constructor at module initializat
 (`WATA-IOS-NATIVE-STRUCT-SLICE-TYPE`). The original failing shapes were delivered to
 the compiler maintainer. Layout, menu policy and playback identity stay in Sgola.
 
-## What differs from the mac stage
+## Startup, enrollment and connection
 
-- **Geometry: no y flip.** UIKit's y axis points down, like the stage's
-  own convention, so a semantic rect scales straight into a frame.
-  `expectFrame` in interptest pins this independently, and the render
-  probes' red-top/blue-bottom pin the row orientation end to end.
-- **Elements.** VText/VGlyph are UILabels (text/font/colour bind
-  DIRECTLY through the facade — no AppKit label glue); VRect is a plain
-  background-filled UIView (no NSBox dance: a UIView's background is
-  drawn by its layer, which `renderInContext:` sees); VImage is a
-  UIImageView whose default scale-to-fill is exact because the pixels
-  arrive pre-scaled.
-- **Replace.** UIKit has no `replaceSubview:with:`; the interpreter's
-  replace is `insertSubviewBelowSubview:` + `removeFromSuperview`
-  (`IosStage.replaceIn`).
-- **Font retention.** iOS has no retain glue, so the stage stores the
-  POINT SIZE and mints the (autoreleased) font inside each label call —
-  the label retains what it is handed, nothing outlives its pool. The
-  mac stage instead retains one NSFont via `nativeui.retainFont`.
-- **Colour assertions render.** iOS UIColor has no component reads
-  (`getRed:…` takes CGFloat out-params, refused by bindgen), so every
-  "this view really shows colour X" check goes through
-  `iosui.RenderPixel` — an offscreen layer render needing no window.
-- **The shell's inversion.** UIKit builds UI inside its own launch
-  callback and `UIApplicationMain` never returns: main goes
-  `iosshell.start()` → `iosshell.runApp(ready)`, and everything after
-  (stage creation, adoptRoot, the keypad, forking the pump) runs inside
-  `ready`, a `go.callback` trampoline invoked on the main thread once
-  the window is key and visible. `ready` also paints the boot screen
-  inline before the session goroutine starts, so the connect wait runs
-  behind a painted "starting up..." frame, not a blank window. There is
-  no headless mode; the harness always runs the real simulator.
+`PhoneChrome` shows native startup, setup, enrollment and error labels in a
+scrollable root. System fonts and wrapped-label measurements support Dynamic
+Type. Setup and enrollment offer Open family admin; startup offers Retry now.
+The enrollment worker still announces the node before opening Safari, so
+background suspension cannot freeze its announce halfway through. The screen
+shows the fallback code as native text. Configure links keep their existing
+restart and device-login path.
 
-## The seams stage 4 swaps (vs wata-mac's client)
+Once the snapshot contains the user's contacts, chrome shrinks to a connection
+strip. Native content lays out below it inside the shell's safe-area container.
+Connected, Reconnecting and Offline derive from the sync connection state.
+Existing content stays visible after a lost connection. An account rejection or
+session failure shows a native error sentence. Account recovery and settings
+remain separate work.
 
-- **Input is the shell's touch keypad** (`iosshell/keypad.go`): one
-  UIButton per key of the handset's model — ▲ ▼ ◀ ▶ / BACK OK PTT —
-  target-action on a synthesized ObjC class, queueing `code*4 + phase`
-  in `IosKeys` codes (ioskeys.scala is the contract). Unlike macshell
-  there is NO raw-platform-code translation table: the buttons ARE the
-  model. PTT's press/release are the button's touch-down and
-  touch-up/cancel edges, which is what makes hold-to-talk work. Real
-  interaction design is `ADULT-UX-NONHAPPY`'s; these buttons make the
-  shared applet logic drivable at all.
+The worker publishes immutable screen records; only registered main-queue
+callbacks compose/read UIKit views. The shell paints native boot before spawning
+the session worker. The app's `interptest` mode checks native hierarchy, actions,
+accessibility, request identity and layout without connecting to a server. The
+watch retains its own semantic-stage interpreter and tests.
+
+## Source ownership
+
+A copied handset file is a bug unless the phone needs different behavior.
+`audiothread.scala`, `httpc.scala`, `irohnet.scala` and `syscall.scala` symlink the
+handset sources. `audio.scala` symlinks the Mac facade because both Apple clients
+bind the same backend. `facade-check` keeps all platform audio declarations
+identical across their native backends.
+
+The phone owns `main.scala`, `phoneactions.scala`, its native screens and UIKit
+facades. `config.scala` persists inside the iOS app container; `caps.scala`
+selects iOS transport/configuration; `enrol.scala` opens Safari and claims
+configure links. `netstatus.scala` supplies phone connection status and logs;
+`phonecolors.scala` supplies palette-compatible colour literals without bitmap
+geometry. `stubs.scala` holds the storage adapter and silent handset-chime seam.
+The iOS stage, pixel/glyph pipeline, bitmap bodies and hardware-key model are
+removed. The phone re-finds its open conversation by identity when sync changes
+the roster order; recording upload cannot slide into another conversation.
+
+## Platform seams
+
 - **Audio is real** (plan 0063): wata-fb's own `audiothread.scala`
   symlinked in — the same seam wata-mac uses — over an `audio.scala`
   facade bound to `go-pkgs/macaudio` (facade-check holds all three
@@ -176,8 +161,7 @@ the compiler maintainer. Layout, menu policy and playback identity stay in Sgola
   drains it once a frame and prints `push: …`. `push.scala` POSTs
   each token to the server's `/_wata/v1/push/register` as the
   calling session, retrying every 10s until 200 and re-arming on a
-  new session; a tap opens its conversation through the SAME edge
-  ENTER makes, so the frame loop has no special case. Registration
+  new session; a tap opens its conversation through the same identity-based action, so the frame loop has no special case. Registration
   is armed from the `ready` hop rather than the launch callback, so
   `interptest` never raises a permission prompt. The environment is
   `WATA_IOS_APNS_ENV`, defaulting to sandbox: nothing short of
@@ -279,7 +263,7 @@ the compiler maintainer. Layout, menu policy and playback identity stay in Sgola
   sheet, the Devices window, headless mode, the leak-bisect arms. The
   arrival decision still prints (`notify: play|noted …` — `noted`
   because there is no banner surface yet); a rejected session ends the
-  pump with a printed `rejected` (the ask-again arc is
+  pump with a native error and printed `rejected` (the ask-again arc is
   `ADULT-UX-NONHAPPY`'s iOS half).
 - **The iroh transport + enrolment are real** (plan 0062): `Enrol`
   (enrol.scala) is wata-fb's enrolment with the QR replaced by the app
@@ -291,7 +275,7 @@ the compiler maintainer. Layout, menu policy and playback identity stay in Sgola
   is merge-written to the sandbox `iroh.json` (a minted secretKey
   survives) and the session starts on the iroh transport
   (`IosCaps.httpDo` swaps clients when `Enrol.configured()`). A
-  not-allowlisted refusal paints the shared enrol screen, whose first
+  not-allowlisted refusal shows native enrollment labels, whose first
   frame announces over plain TCP and THEN bounces to
   `/admin#enroll/<id>/<nonce>` — strictly after the announce lands
   (`openAfterAnnounce`), because opening Safari suspends this app and
@@ -299,13 +283,12 @@ the compiler maintainer. Layout, menu policy and playback identity stay in Sgola
   a passwordless account; login is the iroh connection proving its
   identity (wataclient's device-login). A configure link arriving
   mid-session (`pollUrl`) restarts the session onto the new server.
-- **The assertable surface is printed lines + the render probe**:
-  `ready <userId>`, `screen boot|contacts|conversation` per change, and
-  `paint <screen> lit=<n>/<m>` — a main-queue trampoline renders the
-  live stage offscreen after the frame that changed the screen applied
-  (one serial queue, publish order) and counts non-black pixels. That
-  is the "did UIKit really paint it" evidence a windowless-assertion
-  harness needs, since there is no TreeDump and no headless REPL.
+- **The assertable surface is the native hierarchy and action probes.**
+  `ready`, `screen`, `native chrome`, `native contacts` and `native thread`
+  lines identify applied native state. Layout tests inspect UIKit objects,
+  accessibility properties, content sizes and rendered colours. Wire smoke
+  gates invoke installed native actions and confirm server state through sync.
+  Screenshots provide visual evidence alongside those assertions.
 
 ## Open work
 
@@ -409,10 +392,10 @@ the mac print the same lines) name their cause:
   hand and launched on the shared device (tools/simrun.py, custom device
   set `~/.wata-simdevices`) with argv `interptest`. The verdict is the
   app's printed `interptest: PASS` — launchd owns the process exit, so
-  the line IS the exit code. The suite is wata-mac's interptest
-  transliterated; dropped as AppKit-specific: keyTranslation (MacKeys
-  maps raw macOS virtual key codes; stage 4's touch mapping brings its
-  own tests). A cold-booted fresh runtime can blow the first launch's
+  the line IS the exit code. The suite checks native chrome, contacts,
+  conversations, accessibility,
+  Dynamic Type, menu lifetimes, playback identity and Talk edges. A cold-booted
+  fresh runtime can blow the first launch's
   watchdog with zero output — the harness retries a zero-line run once
   on the warm device before failing (plan 0044's recorded gotcha).
 
@@ -420,9 +403,11 @@ the mac print the same lines) name their cause:
   wata-server on a random localhost port (the simulator shares the
   host's loopback), the app launched on the shared device with alice's
   credentials in the environment (`SIMCTL_CHILD_*` is how simctl hands
-  env vars through), asserting the printed lines: the boot screen
-  painted before the session connected, `ready @alice:localhost`, the
-  contact list painted. Harness gotcha, recorded twice now: simrun's
+  env vars through), asserting the printed lines: native boot
+  applied before the session connected, `ready @alice:localhost`, the
+  native contact list applied, then playback/pause/resume, heard receipt,
+  Talk record/send and Favourite/Delete confirmed through sync. Harness gotcha:
+  simrun's
   `expect` regexes are searched against the JOINED output without
   MULTILINE, and console-pty lines can carry a stray `\r` — never
   anchor them with `^`/`$`.
@@ -435,7 +420,8 @@ the mac print the same lines) name their cause:
   approve as `phone`). Asserts, off the printed lines: the setup
   screen, the configure claim, the announce landing 200, the restart,
   `ready @phone:` (device-login — no password exists by construction),
-  the painted contacts. Both this gate and ios-smoke run the app with
+  the native setup/enrollment labels and contacts. Both this gate and ios-smoke
+  run the app with
   `WATA_MAC_AUDIO=fake` (macaudio's tone/clock hardware ends — the env
   name is the package's, kept for facade parity): the REAL audio
   thread links, starts and pumps, and no mic-permission prompt can

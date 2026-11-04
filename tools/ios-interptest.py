@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""`just ios-interptest` — the plan-0044 stage-3 gate: `wata-ios interptest`
+"""`just ios-interptest` — the native phone hierarchy/action gate: `wata-ios interptest`
 run in the simulator.
 
 Builds wata-ios twice — the pinned `sgo` emits (and native-builds) the app,
@@ -72,6 +72,7 @@ def stage_run():
     simrun.run(sc + ["bootstatus", udid, "-b"])
     original_size = subprocess.check_output(sc + ["ui", udid, "content_size"], text=True).strip()
     heights = []
+    thread_heights = []
     try:
         for size in ("large", "accessibility-extra-extra-extra-large"):
             simrun.run(sc + ["ui", udid, "content_size", size])
@@ -89,9 +90,15 @@ def stage_run():
             if not matches:
                 sys.exit("ios-interptest: native contacts did not report their measured extent")
             heights.append(float(matches[-1]))
+            matches = re.findall(r"native thread rows=4 content-height=([0-9.]+)", "\n".join(lines))
+            if not matches:
+                sys.exit("ios-interptest: native thread did not report its measured extent")
+            thread_heights.append(float(matches[-1]))
         if heights[1] <= heights[0]:
             sys.exit(f"ios-interptest: Dynamic Type did not grow native content: {heights}")
-        print(f"ios-interptest: PASS — retained stage, native contacts/actions and Dynamic Type ({heights})")
+        if thread_heights[1] <= thread_heights[0]:
+            sys.exit(f"ios-interptest: Dynamic Type did not grow thread content: {thread_heights}")
+        print(f"ios-interptest: PASS — native chrome, contacts, conversation, actions and Dynamic Type ({heights}, {thread_heights})")
     finally:
         if original_size not in ("unknown", "unsupported"):
             simrun.run(sc + ["ui", udid, "content_size", original_size])

@@ -73,7 +73,7 @@ PRESENT_RE = r"push: present room=" + r"\!family:localhost" + r" event=\$pushsmo
 # properly entitled build, the honest failure on this one.
 REGISTER_RE = r"push: (device token|remote registration failed)"
 
-EXPECT = [r"ready @alice:localhost", r"paint contacts lit=[1-9]", REGISTER_RE, PRESENT_RE]
+EXPECT = [r"ready @alice:localhost", r"native contacts rows=[1-9]", REGISTER_RE, PRESENT_RE]
 DONE_RES = (PRESENT_RE, r"login failed", r"rejected", r"wata-ios: ")
 
 
@@ -175,7 +175,7 @@ def main():
         lines, elapsed, missing = simrun.launch_expect_verdict(
             sc, udid, APP, BUNDLE_ID, EXPECT, done_res=DONE_RES, timeout=120,
             screenshot=out / "push-smoke-screen.png",
-            on_match=[(r"paint contacts lit=", push_it)])
+            on_match=[(r"native contacts rows=", push_it)])
         print(f"ios-push-smoke: launch-to-verdict {elapsed:.2f}s")
         if not pushed["ok"]:
             print("ios-push-smoke: `simctl push` itself failed — a missing "

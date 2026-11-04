@@ -5,7 +5,7 @@
 //
 // Nothing here DECIDES anything. The delegate callbacks queue what iOS
 // handed us and the Sgola pump drains the queue once per frame, exactly as
-// it drains the keypad and the wata:// URLs — so the printing, the POST of
+// it drains the native actions and the wata:// URLs — so the printing, the POST of
 // the token to the server, and the "a tap opens that conversation" edge all
 // live where the rest of the app's decisions live, on the pump's own
 // goroutine. This file is the platform's side of the seam and nothing else.

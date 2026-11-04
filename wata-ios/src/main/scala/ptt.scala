@@ -33,7 +33,7 @@ import language.experimental.saferExceptions
  *
  *  TRANSMIT IS THE FRAMEWORK'S EDGE, NOT THE BUTTON'S. While a channel is
  *  joined the on-screen PTT button no longer records directly: it REQUESTS a
- *  transmission (`Pump.applyKeys`), and recording starts only when the
+ *  transmission (`Pump.requestTransmit`), and recording starts only when the
  *  framework has both begun transmitting and handed over an activated audio
  *  session — the shell derives that pair into one `talk on` event. That is
  *  what keeps the system UI, the audio session and the app's own state in
@@ -304,14 +304,14 @@ object PttChan:
     while going do
       rest match
         case h :: t =>
-          if h.roomId == room then out = WataLogic.convName(snap, h)
+          if h.roomId == room then out = Present.convName(snap, h)
           rest = t
         case Nil => going = false
     if out == "?" then "" else out
 
   def key(st: PumpSt, ctx: FrameCtx, ks: KeyState): PumpSt =
-    val prepared = if Shell.isPressed(ks) then PhonePlayback.cancel(st) else st
-    Pump.withWata(prepared, WataLogic.handleInput(prepared.wata, KPtt(), ks, ctx))
+    val prepared = if PhoneInput.isPressed(ks) then PhonePlayback.cancel(st) else st
+    Pump.withWata(prepared, WataLogic.pttInput(prepared.wata, ks, ctx))
 
   // ---- keeping the channel joined ---------------------------------------------
 

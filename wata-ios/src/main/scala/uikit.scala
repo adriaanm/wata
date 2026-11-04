@@ -1,29 +1,7 @@
 package go
 
-/** `go.uikit` — the generated ObjC bindings (`go-pkgs/appleptt/uikit`),
- *  bound as a facade: the slice the retained interpreter (`iosstage.scala`)
- *  and its tests need, in exactly wata-mac's appkit.scala shapes (the
- *  ratified FACADE-VALUE-STRUCT spelling; tools/interp-spike is the worked
- *  example).
- *
- *  Three shapes, one rule each:
- *
- *  1. **Geometry is value structs.** `CGRect`/`CGPoint`/`CGSize` are facade
- *     case classes — a Go value struct, constructed as a named-field
- *     composite literal, crossing by value both ways.
- *  2. **ObjC handles are one-field value structs.** Generated classes are
- *     `type UIView struct{ objc.ID }`, spelled as bound-subset case classes
- *     (no fields bound — the `objc.ID` stays Go-side), constructor
- *     `private[go]` so only the bindings mint one.
- *  3. **Defined scalar types are opaque types over the ground scalar** — the
- *     interpreter's UIKit slice needs none today (no enum reaches a bound
- *     method here: subview placement is by index/sibling, and UIImageView's
- *     default scale-to-fill is exactly right for pre-scaled pixels).
- *
- *  Every facade case class carries the mandatory
- *  `override def toString: String = go.native` opt-in (a facade case class
- *  without it walls loudly).
- */
+/** Generated UIKit handles and value structs used by the native phone screens.
+ *  Facade case classes opt into native identity; UIKit retains attached children. */
 @go.bind("github.com/adriaanm/wata/go-pkgs/appleptt/uikit")
 object uikit:
 
@@ -42,9 +20,7 @@ object uikit:
     derives CanEqual:
     override def toString: String = go.native
 
-  /** Go `uikit.UIView` — an ObjC instance handle, `struct{ objc.ID }`.
-   *  UIKit has no replaceSubview:with:, so the interpreter's replace is
-   *  insertSubviewBelowSubview + removeFromSuperview (iosstage.scala). */
+  /** Go `uikit.UIView` — an ObjC instance handle, `struct{ objc.ID }`. */
   case class UIView private[go] ():
     override def toString: String = go.native
     @go.name("InitWithFrame") def initWithFrame(frame: CGRect): UIView = ???
@@ -55,6 +31,7 @@ object uikit:
     @go.name("RemoveFromSuperview") def removeFromSuperview(): Unit = ???
     @go.name("InsertSubviewBelowSubview")
     def insertSubviewBelowSubview(view: UIView, siblingSubview: UIView): Unit = ???
+    @go.name("BringSubviewToFront") def bringSubviewToFront(v: UIView): Unit = ???
     @go.name("Superview") def superview(): UIView = ???
     @go.name("IsDescendantOfView") def isDescendantOfView(v: UIView): Boolean = ???
     @go.name("SetHidden") def setHidden(v: Boolean): Unit = ???

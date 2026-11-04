@@ -1,12 +1,6 @@
 package go
 
-/** `go.iosui` — the Go glue under the Sgola interpreter
- *  (go-pkgs/iosui, whose headers state why each function cannot be a facade
- *  binding on the generated uikit surface): the main-queue seam and the pool
- *  brackets (the dispatch machinery sgola-ffi.md keeps Go), cross-class
- *  casts, the raw-RGBA bitmap crossing the bindings refuse, the offscreen
- *  render probe (iOS UIColor cannot answer for its own components), and the
- *  ObjC-runtime reads the tests assert with. */
+/** Main-queue dispatch, ownership/casts, native actions and hierarchy/render probes. */
 @go.bind("github.com/adriaanm/wata/go-pkgs/iosui")
 object iosui:
 
@@ -91,7 +85,7 @@ object iosui:
  *  THREADING (the shell's structural inversion vs macshell): UIKit builds
  *  the UI inside its own launch callback, and UIApplicationMain never
  *  returns — so the Sgola main goes `start()` → `runApp(ready)`, and
- *  everything after (stage creation, adoptRoot, forking the pump) happens
+ *  everything after (native screen creation, adoptRoot, forking the pump) happens
  *  inside `ready`, a `go.callback` trampoline the shell invokes on the main
  *  thread once the window is key and visible. */
 @go.bind("github.com/adriaanm/wata/go-pkgs/iosshell")
@@ -102,17 +96,8 @@ object iosshell:
   @go.name("RunApp") def runApp(ready: go.Uintptr): Unit = ???
   /** the root container's bounds (points) — valid once `ready` has run. */
   @go.name("ContainerBounds") def containerBounds(): uikit.CGRect = ???
-  /** splice the stage's root into the window's container (main thread). */
+  /** splice a native root into the window's container (main thread). */
   @go.name("AdoptRoot") def adoptRoot(v: uikit.UIView): Unit = ???
-
-  // ---- the touch keypad (keypad.go — the minimal viable input mapping) ------
-  /** lay the key buttons into the container (main thread, inside `ready`). */
-  @go.name("AddKeypad") def addKeypad(): Unit = ???
-  /** one pending key event as `code*4 + phase` (IosKeys codes, phase 0
-   *  release / 1 press), or -1 — never blocks. */
-  @go.name("NextKey") def nextKey(): scala.Int = ???
-  /** inject a key edge into the same queue the buttons feed. */
-  @go.name("PushKey") def pushKey(code: scala.Int, phase: scala.Int): Unit = ???
 
   // ---- the wata:// scheme (plan 0062) ---------------------------------------
   /** the oldest URL handed to the app (Info.plist registers `wata:`), or ""

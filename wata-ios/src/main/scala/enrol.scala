@@ -19,8 +19,7 @@ case class EnrolSnap(code: String, hint: String)
  *  session restarts onto the iroh transport.
  *
  *  ENROLL (configured, transport refusing `not allowlisted`): the shared
- *  boot flow routes here exactly as on the handset (applets.scala's
- *  `enrolSnap`), `announceOnce` posts the public id over plain TCP, and
+ *  native chrome routes here, `announceOnce` posts the public id over plain TCP, and
  *  `openOnce` bounces to `<adminUrl>/admin#enroll/<id>/<nonce>` — the same
  *  fragment the handset's QR encodes, opened by the enrollee itself. The
  *  page announces and highlights, the owner approves, the transport clears
@@ -299,7 +298,7 @@ object Enrol:
           && hexVal(s.substring(i + 1, i + 2)) >= 0
           && hexVal(s.substring(i + 2, i + 3)) >= 0 then
         val h = hexVal(s.substring(i + 1, i + 2)) * 16 + hexVal(s.substring(i + 2, i + 3))
-        out = out + IosGlyphs.ascii(h)
+        out = out + ascii(h)
         i = i + 3
       else
         out = out + ch
@@ -322,15 +321,9 @@ object Enrol:
     openOnce()
     EnrolSnap(code(), hint)
 
-  def body(e: EnrolSnap): View =
-    val l1 = "add this phone"
-    val l2 = "approve it on the family"
-    val l3 = "admin page (now in Safari)"
-    val l4 = if e.code.length > 1 then "code " + e.code else "no device key"
-    VGroup(
-      Keyed("title", VText(0, 0, "WATA", Color.cyan)) ::
-      Keyed("head", VText(FbPaint.centerCol(l1), 4, l1, Color.white)) ::
-      Keyed("sub1", VText(FbPaint.centerCol(l2), 6, l2, Color.midGray)) ::
-      Keyed("sub2", VText(FbPaint.centerCol(l3), 7, l3, Color.midGray)) ::
-      Keyed("code", VText(FbPaint.centerCol(l4), 9, l4, Color.green)) ::
-      Keyed("footer", VText(FbPaint.centerCol(e.hint), Font.ROWS - 1, e.hint, Color.midGray)) :: Nil)
+
+  /** Decode a URL's percent-escaped ASCII byte without a bitmap glyph dependency. */
+  def ascii(code: Int): String =
+    val b = new BytesBuilder
+    b.addByte(code)
+    b.result().utf8String
