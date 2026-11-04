@@ -127,6 +127,11 @@ func (o NSArray) PathsMatchingExtensions(filterTypes NSArray) NSArray {
 	return NSArray{o.ID.Send(selPathsMatchingExtensions, filterTypes.ID)}
 }
 
+// RemoveObserverForKeyPath calls -[NSArray removeObserver:forKeyPath:].
+func (o NSArray) RemoveObserverForKeyPath(observer NSObject, keyPath string) {
+	o.ID.Send(selRemoveObserverForKeyPath, observer.ID, objcrt.NSString(keyPath))
+}
+
 // SetValueForKey — Invoke -setValue:forKey: on each of the receiver's elements.
 func (o NSArray) SetValueForKey(value objc.ID, key string) {
 	o.ID.Send(selSetValueForKey, value, objcrt.NSString(key))

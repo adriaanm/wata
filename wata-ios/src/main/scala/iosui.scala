@@ -54,6 +54,18 @@ object iosui:
   @go.name("SubviewCount") def subviewCount(v: uikit.UIView): scala.Int = ???
   @go.name("SubviewAt") def subviewAt(v: uikit.UIView, i: scala.Int): uikit.UIView = ???
 
+  case class ActionTarget private[go] ():
+    override def toString: String = go.native
+  @go.name("AssertMainThread") def assertMainThread(): Unit = ???
+  @go.name("NewActionTarget") def newActionTarget(name: String, action: go.Uintptr): ActionTarget = ???
+  @go.name("AllocActionView") def allocActionView(target: ActionTarget): uikit.UIView = ???
+  @go.name("InvokeTap") def invokeTap(v: uikit.UIView, target: ActionTarget): Unit = ???
+  @go.name("AddTap") def addTap(v: uikit.UIView, target: ActionTarget, tag: scala.Int): Unit = ???
+  @go.name("AllocScrollAsView") def allocScrollAsView(): uikit.UIView = ???
+  @go.name("AsScroll") def asScroll(v: uikit.UIView): uikit.UIScrollView = ???
+  @go.name("AsObject") def asObject(v: uikit.UIView): uikit.NSObject = ???
+  @go.name("ReleaseView") def releaseView(v: uikit.UIView): Unit = ???
+
 /** `go.iosshell` — the UIKit shell (go-pkgs/iosshell): UIApplicationMain
  *  ownership, the synthesized delegate, the window and the root container.
  *

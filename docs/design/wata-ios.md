@@ -21,21 +21,42 @@ pump with the mac-only seams swapped.
 
 ## Native screen boundary (plan 0079)
 
-The phone still renders the retained copies described below; its contacts
-screen is not native yet. `Present` in `wataclient` provides shared card/row facts
-(names, roster colours, unheard/outbox state, delivery and stamps), and the
-framebuffer consumes those records with unchanged golden checkpoints. That
-portable contract is now exercised by `just client-tests`' `presenttest`
-oracle. It is not evidence that UIKit has laid out a native list.
+The contacts screen is native. `PhoneContacts` consumes `Present.cards` from
+wataclient and lays out palette-coloured cards in a persistent `UIScrollView`.
+System fonts scale through `UIFontMetrics`; wrapped-label measurements determine
+card heights and scroll extent. The shell's safe-area container bounds the root.
+The native root covers the keypad while contacts are visible. Boot, setup and
+conversation still use the retained stage and keypad described below.
 
-The expanded generated UIKit bindings are present. The next screen slice must
-extend the Sgola facade and consume `Present.cards` in a native scroll view,
-with palette cards, system text styles, Dynamic Type, safe areas and accessible
-tap targets. Screen state, layout and action policy belong in Sgola, not an
-application-specific Go shell. Existing retained boot/conversation surfaces
-and PushToTalk's single transmission path must remain coherent during the
-transition. Native hierarchy/scroll/tap assertions, simulator render evidence
-and device-only PushToTalk evidence remain distinct gates.
+The frame worker publishes immutable data; a registered main-queue trampoline
+owns UIKit composition and reads. Cards expose accessible names, state/unheard
+values and a button role. A recognizer tap and accessibility activation reach the
+same Sgola callback. The pump resolves the selected conversation's key against
+the current snapshot, acknowledges its outbox markers and opens it without
+posting a read receipt. Seeing a row does not mean hearing a message.
+
+`iosui` supplies reusable target/action runtime adapters and subclass casts;
+screen layout, identity and navigation policy stay in Sgola. Native views retain
+their children; allocation ownership is released after attachment. The root and
+callback target live for the process. UIScrollView adds private indicator views:
+retain Wata's row handles independently rather than indexing UIKit's subviews
+for actions. The generic action view implements accessibility activation as well
+as touch recognition; a gesture alone does not implement VoiceOver activation.
+
+The generator reads the explicit `UIAccessibility` category filter for NSObject.
+It refuses members that collide with embedded Go handle names. `ios-interptest`
+checks native hierarchy, accessible values, recognizer and accessibility actions
+at standard and maximum accessibility text sizes, compares measured extents and
+saves screenshots. `ios-smoke` logs in, receives Bob's audio over sync, invokes
+the installed native contact action and verifies the conversation paints.
+
+The current compiler still needs ticketed immutable snapshots around the retained
+stage's patch queue and the pump's probe queue. The session catches supervised
+errors explicitly. A direct native `func(int)` callback fails at emitted-Go build
+on the provisional compiler (`WATA-IOS-NATIVE-ACTION-CALLBACK`); the runtime
+adapter uses the existing process-lifetime `go.callback` trampoline ABI.
+Native conversation controls, chrome and copy retirement remain separate work.
+Simulator checks do not establish device PushToTalk behavior.
 
 ## What differs from the mac stage
 

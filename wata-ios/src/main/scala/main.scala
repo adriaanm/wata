@@ -1,54 +1,20 @@
 import language.experimental.saferExceptions
 
-/** wata-ios: the iOS client (plan 0044) — wata-fb's screens on the retained
- *  UIKit backend, wata-mac's pump with the mac-only seams swapped
- *  (macshell -> iosshell, real audio via the shared macaudio backend —
- *  plan 0063, key input as the shell's touch keypad).
+/** The iOS client renders native contacts from portable presentation data.
+ *  Boot, setup and conversation still use the retained UIKit stage.
  *
- *    WATA_IOS_HS / WATA_IOS_USER / WATA_IOS_PASS (simctl launch passes them
- *    as SIMCTL_CHILD_*): login is from the environment, with the stores
- *    remembering across launches (config.scala). There is no login sheet
- *    yet — that surface is ADULT-UX-NONHAPPY's iOS half.
+ *  UIKit owns the main thread and calls readyCb after creating its window.
+ *  The ready hop paints boot before starting the session worker. The worker
+ *  drains client, input, audio and PushToTalk events, then publishes immutable
+ *  screen data or retained patches to main-queue callbacks. Native contacts
+ *  cover the stage/keypad; their actions return conversation identities.
  *
- *  THE SHELL'S INVERSION (go-pkgs/iosshell): UIKit builds the UI inside its
- *  own launch callback and UIApplicationMain never returns, so main goes
- *  `start()` → `runApp(ready)`; `ready` (a `go.callback` trampoline, main
- *  thread) creates the stage, adopts its root, lays the keypad, paints the
- *  BOOT SCREEN — the session's connect wait happens behind a painted frame,
- *  not a blank window — and forks the session goroutine.
- *
- *  THE PUMP is wata-mac's frame shape: drain the runtime's `UiEvent` queue,
- *  read the snapshot/connection, drain the keypad into
- *  `WataLogic.handleInput`, drain the audio thread's events, tick,
- *  body, diff, and hand the script to the retained interpreter (`IosStage`)
- *  — which publishes to the main queue (there is no headless mode). Dropped
- *  mac surfaces: the window title, the Dock badge, banners, the Devices
- *  window, the login sheet, the leak-bisect arms.
- *
- *  THE ASSERTABLE LINES (tools/ios-smoke.py's surface — launchd owns the
- *  process exit, so printed lines are the verdict, the interptest rule):
- *    ready <userId> / login failed        — the connect wait's outcome
- *    screen boot|contacts|conversation    — the top-level screen changed
- *    paint <screen> lit=<n>               — an offscreen render of the live
- *                                           stage found <n> non-black pixels
- *                                           (the proof UIKit really painted)
- *    notify: play|noted "…" "…" badge=<n> — the arrival decision (noted =
- *                                           no banner surface on iOS yet)
- *    push: …                              — APNs (plan 0065 tier 2): the
- *                                           device token, the registration's
- *                                           outcome, and every notification
- *                                           iOS handed the app
- *    ptt: …                               — PushToTalk (plan 0065 tier 3):
- *                                           every channel-manager delegate
- *                                           callback, the ephemeral token's
- *                                           registration, the join's refusals,
- *                                           and the receive episode a push
- *                                           woke the app for (`play room=…
- *                                           event=…`, `playing <event>`,
- *                                           `speaker done (<why>)`)
- *
- *  Argv modes: `interptest` runs the retained interpreter's suite
- *  (interptest.scala) instead of the client. */
+ *  WATA_IOS_HS/USER/PASS provide login credentials; stored configuration
+ *  supports later launches and the wata://configure enrolment flow.
+ *  Printed screen/paint/native-contact lines and simulator hierarchy tests
+ *  expose the rendered state. The interptest argv mode checks the retained
+ *  interpreter and native contacts without connecting to a server.
+ */
 object Main:
 
   /** the trampolines, minted ONCE at module init (the registration
@@ -143,7 +109,10 @@ object Pump:
    *  "contacts" and lost the boot line altogether: `paint contacts lit=8/202`,
    *  with 202 the boot frame's own probe count, and ios-smoke failing with
    *  MISSING for a paint that had happened (2026-08-19). */
-  private val probeQC: sgo.Atomic[List[String]] = sgo.atomic(Nil)
+  // WORKAROUND [SYNCHRONIZER-FAMILY-ELEMENT-CARRIER]: restore the direct
+  // Atomic[List[String]] once its update callback keeps the concrete carrier.
+  private case class ProbeQueue(values: List[String])
+  private val probeQC: sgo.Atomic[ProbeQueue] = sgo.atomic(ProbeQueue(Nil))
   /** the last screen name printed (one `screen` line per change). */
   private val screenC: sgo.Atomic[String] = sgo.atomic("")
 
@@ -232,6 +201,10 @@ object Pump:
   private val restartC: sgo.Atomic[Boolean] = sgo.atomic(false)
 
   def session(): Unit =
+    try sessionLoop()
+    catch case e: Exception => println("wata-ios: session failed: " + e.getMessage)
+
+  def sessionLoop(): Unit throws Exception =
     var looping = true
     while looping do
       restartC.set(false)
@@ -242,13 +215,17 @@ object Pump:
    *  config (device-login — the enrolled phone, plan 0062), or neither —
    *  the fresh install, which waits in `setupWait` for the admin page's
    *  configure link. */
-  def sessionOnce(): Boolean = cfgC.get() match
+  def sessionOnce(): Boolean throws Exception = cfgC.get() match
     case c: Some[ClientConfig] =>
       val cfg = c.value
       if !Main.hasCredentials(cfg) && !Enrol.configured() then setupWait()
       else
         val h = startAudioClient(cfg)
-        pump(h)
+        try pump(h)
+        catch case e: Exception =>
+          h.stop()
+          val joinedAfterFailure = ClientHandle.join(h, 5000L)
+          throw e
         h.stop()
         val joined = ClientHandle.join(h, 5000L)
         if restartC.get() then
@@ -320,7 +297,7 @@ object Pump:
           case None => h.client.clock.sleepMs(20L)
     live
 
-  def pump(h: Handle): Unit =
+  def pump(h: Handle): Unit throws Exception =
     val clock = IosCaps.clock()
     NetStatus.reset()
     PushReg.newSession()
@@ -373,6 +350,7 @@ object Pump:
     if NetStatus.takePipeArrival() then Runtime.retryNow(h.client)
     val ctx = FrameCtx(snap, conn, net, h.client, h.client.audioCmds, evts,
       st.unsent, st.undelivered, st.quitArm > 0.0)
+    st = openNativeContact(st, ctx)
     st = applyKeys(st, ctx)
     st = drainAudio(st, ctx)
     st = pushStep(h, st, ctx, nowMs)
@@ -380,16 +358,45 @@ object Pump:
     st = notifyStep(h, st, snap)
     st = PumpSt(WataLogic.update(st.wata, dt, ctx), st.last, tickArm(st.quitArm, dt),
       st.lastMs, st.quit, st.unsent, st.undelivered, st.marks)
-    val v = WataLogic.body(st.wata, snap, net, conn, st.quitArm > 0.0,
-      st.unsent, st.undelivered,
-      NetStatus.everLive(), FbCaps.transportUnavailable(),
-      WataLogic.enrolSnap(ctx, NetStatus.everLive()), Enrol.provisioning(),
-      NetStatus.clockOk(), nowMs)
-    st.last match
-      case old: Some[View] => patchTo(old.value, v)
-      case None            => IosStage.submitTree(v)
+    val name = screenName(st.wata)
+    val nativeContacts = name == "contacts"
+    val cards = Present.cards(snap, nowMs, st.wata.playingRoom, st.unsent, st.undelivered)
+    if !nativeContacts then
+      val v = WataLogic.body(st.wata, snap, net, conn, st.quitArm > 0.0,
+        st.unsent, st.undelivered,
+        NetStatus.everLive(), FbCaps.transportUnavailable(),
+        WataLogic.enrolSnap(ctx, NetStatus.everLive()), Enrol.provisioning(),
+        NetStatus.clockOk(), nowMs)
+      st.last match
+        case old: Some[View] => patchTo(old.value, v)
+        case None => IosStage.submitTree(v)
+      st = PumpSt(st.wata, Some(v), st.quitArm, st.lastMs, st.quit,
+        st.unsent, st.undelivered, st.marks)
+    PhoneContacts.submit(nativeContacts, cards)
     noteScreen(screenName(st.wata))
-    PumpSt(st.wata, Some(v), st.quitArm, st.lastMs, st.quit, st.unsent, st.undelivered, st.marks)
+    st
+
+  /** Resolve identity against the current snapshot, not a stale row index. */
+  def openNativeContact(st: PumpSt, ctx: FrameCtx): PumpSt =
+    val key = PhoneContacts.takeOpen()
+    var out = st
+    if key != "" then
+      var cs = ctx.snap.conversations
+      var i = 0
+      var going = true
+      while going do
+        cs match
+          case h :: t =>
+            if Present.convKey(h) == key then
+              val selected = WataLogic.withSel(st.wata, i, 0)
+              out = PumpSt(WataLogic.enterConversation(selected, ctx), st.last,
+                st.quitArm, st.lastMs, st.quit, st.unsent, st.undelivered, st.marks)
+              going = false
+            else
+              i += 1
+              cs = t
+          case Nil => going = false
+    out
 
   def patchTo(old: View, v: View): Unit =
     val ps = Diff.diff(old, v)
@@ -429,7 +436,7 @@ object Pump:
   /** enqueue a probe for `name` and ask the main queue to run it. One probe
    *  per queued name, in submission order, so the two cannot be confused. */
   def queueProbe(name: String): Unit =
-    probeQC.update(l => appended(l, name))
+    probeQC.update(l => ProbeQueue(appended(l.values, name)))
     go.iosui.onMain(probeCb)
 
   def appended(l: List[String], s: String): List[String] = l match
@@ -449,10 +456,10 @@ object Pump:
    *  queue) make that safe: a name pushed during the gap lands in `l` and is
    *  concatenated AFTER the older tail, so arrival order holds. */
   def nextProbe(): String =
-    val taken = probeQC.getAndSet(Nil)
+    val taken = probeQC.getAndSet(ProbeQueue(Nil)).values
     taken match
       case h :: t =>
-        probeQC.update(l => concat(t, l))
+        probeQC.update(l => ProbeQueue(concat(t, l.values)))
         h
       case Nil => ""
 
@@ -467,7 +474,13 @@ object Pump:
    *  coarse grid (stopping early — each probe is a full layer render). Every
    *  screen draws SOMETHING light on the black stage, so lit=0 means UIKit
    *  painted nothing where a tree was submitted. */
-  def runProbe(): Unit = rootC.get() match
+  def runProbe(): Unit =
+    var name = nextProbe()
+    if name == "" then name = screenC.get()
+    val root = if name == "contacts" then PhoneContacts.probeRoot() else rootC.get()
+    probeRoot(root, name)
+
+  def probeRoot(root: Option[go.uikit.UIView], name: String): Unit = root match
     case r: Some[go.uikit.UIView] =>
       val sc = scaleC.get()
       var lit = 0
@@ -482,8 +495,6 @@ object Pump:
           x += 12
         y += 8
       // the screen this probe was QUEUED for, not whatever is current now.
-      var name = nextProbe()
-      if name == "" then name = screenC.get()
       println("paint " + name + " lit=" + lit + "/" + probes)
     case None => ()
 

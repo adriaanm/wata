@@ -19,6 +19,12 @@ import language.experimental.saferExceptions
  *  reaches Syncing, or `login failed`. */
 object Main:
   def main(args: Array[String]): Unit =
+    try dispatch(args)
+    catch case e: Exception =>
+      println("wata-tui: session failed: " + e.getMessage)
+      go.os.exit(go.Int.of(1))
+
+  def dispatch(args: Array[String]): Unit throws Exception =
     val hs = pick(args, 0, "WATA_TUI_HS", "http://127.0.0.1:8008")
     val user = pick(args, 1, "WATA_TUI_USER", "")
     var pass = pick(args, 2, "WATA_TUI_PASS", "")
@@ -47,7 +53,7 @@ object Main:
     if args.length > i && args(i) != "" then out = args(i)
     out
 
-  def run(hs: String, user: String, pass: String, sc: go.bufio.Scanner): Unit =
+  def run(hs: String, user: String, pass: String, sc: go.bufio.Scanner): Unit throws Exception =
     val cfg = ClientConfig(hs, user, pass, 1000, Session("", "", "", "", ""))
     val c = Runtime.make(cfg, TuiCaps.httpDo(), TuiCaps.clock())
     sgo.supervised {

@@ -20,6 +20,7 @@ Needs Xcode + an iOS simulator runtime; not in ci.
 
 import argparse
 import pathlib
+import re
 import subprocess
 import sys
 import time
@@ -66,21 +67,32 @@ def stage_run():
         sys.exit("ios-interptest: no .app — run the bundle stage")
     sc = simrun.simctl()
     udid = simrun.ensure_device(sc)
+    simrun.run(sc + ["bootstatus", udid, "-b"])
+    original_size = subprocess.check_output(sc + ["ui", udid, "content_size"], text=True).strip()
+    heights = []
     try:
-        lines, elapsed, missing = simrun.launch_expect_verdict(
-            sc, udid, APP, BUNDLE_ID, [PASS_RE], done_res=DONE_RES,
-            timeout=90, args=["interptest"])
-        print(f"ios-interptest: launch-to-verdict {elapsed:.2f}s")
-        fails = [l for l in lines if l.startswith("interptest: FAIL")]
-        for f in fails:
-            print("ios-interptest: " + f, file=sys.stderr)
-        if missing or fails:
-            for m in missing:
-                print("ios-interptest: MISSING " + m, file=sys.stderr)
-            sys.exit(1)
-        print("ios-interptest: PASS — the retained UIKit interpreter "
-              "mirrors wataui's applyAll in the simulator")
+        for size in ("large", "accessibility-extra-extra-extra-large"):
+            simrun.run(sc + ["ui", udid, "content_size", size])
+            lines, elapsed, missing = simrun.launch_expect_verdict(
+                sc, udid, APP, BUNDLE_ID, [PASS_RE], done_res=DONE_RES,
+                timeout=90, args=["interptest"],
+                screenshot=EMIT / f"native-contacts-{size}.png")
+            print(f"ios-interptest: {size} launch-to-verdict {elapsed:.2f}s")
+            fails = [line for line in lines if line.startswith("interptest: FAIL")]
+            if missing or fails:
+                for failure in fails + missing:
+                    print("ios-interptest: " + failure, file=sys.stderr)
+                sys.exit(1)
+            matches = re.findall(r"native contacts rows=2 content-height=([0-9.]+)", "\n".join(lines))
+            if not matches:
+                sys.exit("ios-interptest: native contacts did not report their measured extent")
+            heights.append(float(matches[-1]))
+        if heights[1] <= heights[0]:
+            sys.exit(f"ios-interptest: Dynamic Type did not grow native content: {heights}")
+        print(f"ios-interptest: PASS — retained stage, native contacts/actions and Dynamic Type ({heights})")
     finally:
+        if original_size not in ("unknown", "unsupported"):
+            simrun.run(sc + ["ui", udid, "content_size", original_size])
         simrun.shutdown(sc, udid)
 
 

@@ -392,3 +392,12 @@ verification.
   (`go.cstring` `1c6d6ed`, `go.callback` `cb15191` and
   `BINDGEN-TYPED-STRUCTS` are landed and verified; their records live
   in the sections above and in docs/design/bindgen.md.)
+
+The native contacts consumer also needs immutable snapshots at
+`IosStage.pendingC` and `Pump.probeQC` under
+`SYNCHRONIZER-FAMILY-ELEMENT-CARRIER`, and at `Repl.convsC`/`wifiNetsC` under
+`WATA-CLIENT-LIST-CARRIER-CONSUMERS`. Restore each direct Atomic List cell
+only after its original update/store shape and the iOS/TUI runtime gates pass.
+`WATA-IOS-NATIVE-ACTION-CALLBACK` reports the direct native `func(int)`
+projection failure; contacts use a registered trampoline address in the generic
+target/action adapter. The marker is in `phonecontacts.scala`.

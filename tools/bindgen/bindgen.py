@@ -140,6 +140,7 @@ class Target:
     opaque: list[str]
     structs: list[str] = field(default_factory=list)
     frameworks: list[str] = field(default_factory=list)
+    category_filters: dict[str, list[str]] = field(default_factory=dict)
 
     @staticmethod
     def load(d: dict) -> "Target":
@@ -155,6 +156,7 @@ class Target:
             opaque=sorted(d.get("opaque", [])),
             structs=sorted(d.get("structs", [])),
             frameworks=d.get("frameworks", []),
+            category_filters=d.get("category_filters", {}),
         )
 
 
@@ -513,6 +515,9 @@ def load(target: Target, umbrella: Path, docs: DocIndex) -> dict:
     for kind, names in wanted.items():
         for name in names:
             nodes = ast_dump(umbrella, sysroot, target.triple, name)
+            # Some SDK categories omit the owning class from their name.
+            for category in target.category_filters.get(name, []):
+                nodes.extend(ast_dump(umbrella, sysroot, target.triple, category))
             stamp_files(nodes)
             if kind == "struct":
                 st = collect_struct(nodes, name, docs)
@@ -1204,7 +1209,7 @@ class Emitter:
             )
             body.append("")
 
-        taken = {True: {"Alloc"}, False: set()}
+        taken = {True: {"Alloc", "Class"}, False: {"ID"}}
         for p in cls.props:
             body += self.emit_prop(cls, p, imports, taken[p.on_class])
         for meth in cls.methods:

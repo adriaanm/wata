@@ -55,6 +55,8 @@ object uikit:
     @go.name("RemoveFromSuperview") def removeFromSuperview(): Unit = ???
     @go.name("InsertSubviewBelowSubview")
     def insertSubviewBelowSubview(view: UIView, siblingSubview: UIView): Unit = ???
+    @go.name("SetHidden") def setHidden(v: Boolean): Unit = ???
+    @go.name("SizeThatFits") def sizeThatFits(size: CGSize): CGSize = ???
     @go.name("SetBackgroundColor") def setBackgroundColor(v: UIColor): Unit = ???
 
   /** Go `uikit.UIViewClass` — the class object. */
@@ -101,6 +103,7 @@ object uikit:
    *  unlike AppKit's NSTextField, text/font/colour then bind DIRECTLY. */
   case class UILabel private[go] ():
     override def toString: String = go.native
+    @go.name("SetNumberOfLines") def setNumberOfLines(v: scala.Int): Unit = ???
     @go.name("Text") def text(): String = ???
     @go.name("SetText") def setText(v: String): Unit = ???
     @go.name("SetFont") def setFont(v: UIFont): Unit = ???
@@ -117,3 +120,29 @@ object uikit:
    *  glue mints one from raw RGBA; every CGImageRef shape is refused). */
   case class UIImage private[go] ():
     override def toString: String = go.native
+
+  case class UIScrollView private[go] ():
+    override def toString: String = go.native
+    @go.name("SetContentSize") def setContentSize(v: CGSize): Unit = ???
+    @go.name("ContentSize") def contentSize(): CGSize = ???
+    @go.name("SetAlwaysBounceVertical") def setAlwaysBounceVertical(v: Boolean): Unit = ???
+
+  case class UIFontMetrics private[go] ():
+    override def toString: String = go.native
+    @go.name("ScaledFontForFont") def scaledFontForFont(v: UIFont): UIFont = ???
+    @go.name("ScaledValueForValue") def scaledValueForValue(v: scala.Double): scala.Double = ???
+
+  case class UIFontMetricsClass private[go] ():
+    override def toString: String = go.native
+    @go.name("MetricsForTextStyle") def metricsForTextStyle(style: String): UIFontMetrics = ???
+
+  @go.name("GetUIFontMetricsClass") def getUIFontMetricsClass(): UIFontMetricsClass = ???
+
+  case class NSObject private[go] ():
+    override def toString: String = go.native
+    @go.name("AccessibilityLabel") def accessibilityLabel(): String = ???
+    @go.name("AccessibilityValue") def accessibilityValue(): String = ???
+    @go.name("AccessibilityActivate") def accessibilityActivate(): Boolean = ???
+    @go.name("SetAccessibilityLabel") def setAccessibilityLabel(v: String): Unit = ???
+    @go.name("SetAccessibilityValue") def setAccessibilityValue(v: String): Unit = ???
+    @go.name("SetIsAccessibilityElement") def setIsAccessibilityElement(v: Boolean): Unit = ???

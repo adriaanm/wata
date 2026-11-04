@@ -54,12 +54,17 @@ case class WifiNet(ssid: String, signal: Long, secured: Boolean)
 object Repl:
 
   // `val`-held Atomic cells (single-goroutine; the module-state idiom).
-  private val convsC: sgo.Atomic[List[Conversation]] = sgo.atomic(Nil)
+  // WORKAROUND [WATA-CLIENT-LIST-CARRIER-CONSUMERS]: restore direct List
+  // cells once native Atomic stores accept the List family carrier.
+  private case class Conversations(values: List[Conversation])
+  private val convsC: sgo.Atomic[Conversations] = sgo.atomic(Conversations(Nil))
   private val playSeqC: sgo.Atomic[Int] = sgo.atomic(0)
   // the wifi panel's numbering base: the last `wifi` target and the networks
   // its scan printed — what `join <n>` indexes into.
   private val wifiUserC: sgo.Atomic[String] = sgo.atomic("")
-  private val wifiNetsC: sgo.Atomic[List[WifiNet]] = sgo.atomic(Nil)
+  // WORKAROUND [WATA-CLIENT-LIST-CARRIER-CONSUMERS]: same snapshot boundary.
+  private case class Networks(values: List[WifiNet])
+  private val wifiNetsC: sgo.Atomic[Networks] = sgo.atomic(Networks(Nil))
 
   private def JSON = "application/json"
 
@@ -106,7 +111,7 @@ object Repl:
     println("conn " + connName(s.connection))
     println("self " + s.selfUser.id + " " + display(s.selfUser))
     printContacts(s.contacts)
-    convsC.set(s.conversations)
+    convsC.set(Conversations(s.conversations))
     printConvs(s.conversations, 1)
 
   def drainSnaps(c: MatrixClient): Unit =
@@ -169,7 +174,7 @@ object Repl:
     case None                   => println("? no conversation " + n)
 
   def convAt(n: scala.Int): Option[Conversation] =
-    if n < 1 then None else Str.nthOfConv(convsC.get(), n - 1)
+    if n < 1 then None else Str.nthOfConv(convsC.get().values, n - 1)
 
   def printMsgs(ms: List[VoiceMessage]): Unit =
     var cur = ms
@@ -394,7 +399,7 @@ object Repl:
     else
       wifiUserC.set(target)
       val nets = netsOf(WJson.getField(result, "networks"))
-      wifiNetsC.set(nets)
+      wifiNetsC.set(Networks(nets))
       printNets(nets, 1)
       if Str.lenNets(nets) == 0 then println("no networks")
 
@@ -436,7 +441,7 @@ object Repl:
       case None => println("? no network " + n)
 
   def netAt(n: scala.Int): Option[WifiNet] =
-    if n < 1 then None else Str.nthOfNet(wifiNetsC.get(), n - 1)
+    if n < 1 then None else Str.nthOfNet(wifiNetsC.get().values, n - 1)
 
   def joinNet(c: MatrixClient, sc: go.bufio.Scanner, target: String, net: WifiNet): Unit =
     println("psk?")

@@ -132,3 +132,9 @@ played Ogg against the one bob sent, end to end through the media repo.
 
 It takes ~10 seconds (two `wait`s dominate), so it is a standalone recipe
 rather than part of `just ci`.
+
+The terminal entry point catches supervised-session failures, reports the error
+and exits unsuccessfully. Its last-printed conversation and network listings
+use ticket-marked immutable snapshots on the provisional compiler; the lists'
+contents and numeric indexing rules stay unchanged. These boundaries also let
+the iOS smoke sender build against that compiler.

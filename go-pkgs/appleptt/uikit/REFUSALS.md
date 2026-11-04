@@ -6,8 +6,8 @@ Every allowlisted declaration this generator could not express in Go,
 with the reason. This is the worklist: a refusal is either a mapping the
 generator should learn or a decl the allowlist should stop asking for.
 
-- `NSArray` `addObserver:forKeyPath:options:context:` — NSObject is not on the allowlist (add it to classes or opaque)
-- `NSArray` `addObserver:toObjectsAtIndexes:forKeyPath:options:context:` — NSObject is not on the allowlist (add it to classes or opaque)
+- `NSArray` `addObserver:forKeyPath:options:context:` — no Go mapping for 'NSKeyValueObservingOptions'
+- `NSArray` `addObserver:toObjectsAtIndexes:forKeyPath:options:context:` — NSIndexSet is not on the allowlist (add it to classes or opaque)
 - `NSArray` `arrayByApplyingDifference:` — NSOrderedCollectionDifference is not on the allowlist (add it to classes or opaque)
 - `NSArray` `arrayWithContentsOfURL:error:` — NSURL is not on the allowlist (add it to classes or opaque)
 - `NSArray` `arrayWithObjects:count:` — ObjectType is not on the allowlist (add it to classes or opaque)
@@ -34,10 +34,9 @@ generator should learn or a decl the allowlist should stop asking for.
 - `NSArray` `initWithObjects:count:` — ObjectType is not on the allowlist (add it to classes or opaque)
 - `NSArray` `objectEnumerator` — NSEnumerator is not on the allowlist (add it to classes or opaque)
 - `NSArray` `objectsAtIndexes:` — NSIndexSet is not on the allowlist (add it to classes or opaque)
-- `NSArray` `removeObserver:forKeyPath:` — NSObject is not on the allowlist (add it to classes or opaque)
-- `NSArray` `removeObserver:forKeyPath:context:` — NSObject is not on the allowlist (add it to classes or opaque)
-- `NSArray` `removeObserver:fromObjectsAtIndexes:forKeyPath:` — NSObject is not on the allowlist (add it to classes or opaque)
-- `NSArray` `removeObserver:fromObjectsAtIndexes:forKeyPath:context:` — NSObject is not on the allowlist (add it to classes or opaque)
+- `NSArray` `removeObserver:forKeyPath:context:` — no Go mapping for 'void * _Nullable'
+- `NSArray` `removeObserver:fromObjectsAtIndexes:forKeyPath:` — NSIndexSet is not on the allowlist (add it to classes or opaque)
+- `NSArray` `removeObserver:fromObjectsAtIndexes:forKeyPath:context:` — NSIndexSet is not on the allowlist (add it to classes or opaque)
 - `NSArray` `reverseObjectEnumerator` — NSEnumerator is not on the allowlist (add it to classes or opaque)
 - `NSArray` `sortedArrayUsingComparator:` — no Go mapping for 'NSComparisonResult'
 - `NSArray` `sortedArrayUsingFunction:context:` — no Go mapping for 'NSInteger (* _Nonnull)(ObjectType _Nonnull, ObjectType _Nonnull, void * _Nullable)'
@@ -45,6 +44,89 @@ generator should learn or a decl the allowlist should stop asking for.
 - `NSArray` `sortedArrayWithOptions:usingComparator:` — no Go mapping for 'NSSortOptions'
 - `NSArray` `subarrayWithRange:` — struct _NSRange passed by value is not on the allowlist (add it to structs)
 - `NSArray` `writeToURL:error:` — NSURL is not on the allowlist (add it to classes or opaque)
+- `NSObject` `@property accessibilityActivateBlock` — block-typed property
+- `NSObject` `@property accessibilityActivationPointBlock` — struct in a block signature
+- `NSObject` `@property accessibilityAttributedHint` — NSAttributedString is not on the allowlist (add it to classes or opaque)
+- `NSObject` `@property accessibilityAttributedHintBlock` — NSAttributedString is not on the allowlist (add it to classes or opaque)
+- `NSObject` `@property accessibilityAttributedLabel` — NSAttributedString is not on the allowlist (add it to classes or opaque)
+- `NSObject` `@property accessibilityAttributedLabelBlock` — NSAttributedString is not on the allowlist (add it to classes or opaque)
+- `NSObject` `@property accessibilityAttributedUserInputLabelsBlock` — block-typed property
+- `NSObject` `@property accessibilityAttributedValue` — NSAttributedString is not on the allowlist (add it to classes or opaque)
+- `NSObject` `@property accessibilityAttributedValueBlock` — NSAttributedString is not on the allowlist (add it to classes or opaque)
+- `NSObject` `@property accessibilityContainerType` — no Go mapping for 'UIAccessibilityContainerType'
+- `NSObject` `@property accessibilityContainerTypeBlock` — no Go mapping for 'UIAccessibilityContainerType'
+- `NSObject` `@property accessibilityCustomActionsBlock` — block-typed property
+- `NSObject` `@property accessibilityCustomRotorsBlock` — block-typed property
+- `NSObject` `@property accessibilityDecrementBlock` — block-typed property
+- `NSObject` `@property accessibilityDirectTouchOptions` — no Go mapping for 'UIAccessibilityDirectTouchOptions'
+- `NSObject` `@property accessibilityElementsBlock` — block-typed property
+- `NSObject` `@property accessibilityElementsHiddenBlock` — block-typed property
+- `NSObject` `@property accessibilityExpandedStatus` — no Go mapping for 'UIAccessibilityExpandedStatus'
+- `NSObject` `@property accessibilityExpandedStatusBlock` — no Go mapping for 'API_UNAVAILABLE NS_SWIFT_UI_ACTOR UIAccessibilityExpandedStatus'
+- `NSObject` `@property accessibilityFrameBlock` — struct in a block signature
+- `NSObject` `@property accessibilityHeaderElementsBlock` — block-typed property
+- `NSObject` `@property accessibilityHintBlock` — block-typed property
+- `NSObject` `@property accessibilityIdentifierBlock` — block-typed property
+- `NSObject` `@property accessibilityIncrementBlock` — block-typed property
+- `NSObject` `@property accessibilityLabelBlock` — block-typed property
+- `NSObject` `@property accessibilityLanguageBlock` — block-typed property
+- `NSObject` `@property accessibilityMagicTapBlock` — block-typed property
+- `NSObject` `@property accessibilityNavigationStyle` — no Go mapping for 'UIAccessibilityNavigationStyle'
+- `NSObject` `@property accessibilityNavigationStyleBlock` — no Go mapping for 'UIAccessibilityNavigationStyle'
+- `NSObject` `@property accessibilityNextTextNavigationElementBlock` — block-typed property
+- `NSObject` `@property accessibilityPath` — UIBezierPath is not on the allowlist (add it to classes or opaque)
+- `NSObject` `@property accessibilityPathBlock` — UIBezierPath is not on the allowlist (add it to classes or opaque)
+- `NSObject` `@property accessibilityPerformEscapeBlock` — block-typed property
+- `NSObject` `@property accessibilityPreviousTextNavigationElementBlock` — block-typed property
+- `NSObject` `@property accessibilityRespondsToUserInteractionBlock` — block-typed property
+- `NSObject` `@property accessibilityShouldGroupAccessibilityChildrenBlock` — block-typed property
+- `NSObject` `@property accessibilityTextInputResponder` — no Go mapping for 'NS_SWIFT_UI_ACTOR id<UITextInput>'
+- `NSObject` `@property accessibilityTextInputResponderBlock` — block-typed property
+- `NSObject` `@property accessibilityTextualContextBlock` — no Go mapping for 'UIAccessibilityTextualContext'
+- `NSObject` `@property accessibilityTraitsBlock` — no Go mapping for 'UIAccessibilityTraits'
+- `NSObject` `@property accessibilityUserInputLabelsBlock` — block-typed property
+- `NSObject` `@property accessibilityValueBlock` — block-typed property
+- `NSObject` `@property accessibilityViewIsModalBlock` — block-typed property
+- `NSObject` `@property automationElementsBlock` — block-typed property
+- `NSObject` `@property isAccessibilityElementBlock` — block-typed property
+- `NSObject` `accessibilityAssistiveTechnologyFocusedIdentifiers` — NSSet is not on the allowlist (add it to classes or opaque)
+- `NSObject` `accessibilityHitTest:withEvent:` — UIEvent is not on the allowlist (add it to classes or opaque)
+- `NSObject` `accessibilityScroll:` — no Go mapping for 'UIAccessibilityScrollDirection'
+- `NSObject` `addObserver:forKeyPath:options:context:` — no Go mapping for 'NSKeyValueObservingOptions'
+- `NSObject` `alloc` — Go name Alloc taken
+- `NSObject` `allocWithZone:` — no Go mapping for 'struct _NSZone *'
+- `NSObject` `attemptRecoveryFromError:optionIndex:delegate:didRecoverSelector:contextInfo:` — no Go mapping for 'void * _Nullable'
+- `NSObject` `awakeAfterUsingCoder:` — NSCoder is not on the allowlist (add it to classes or opaque)
+- `NSObject` `class` — Go name Class taken
+- `NSObject` `conformsToProtocol:` — Protocol is not on the allowlist (add it to classes or opaque)
+- `NSObject` `copyWithZone:` — no Go mapping for 'struct _NSZone *'
+- `NSObject` `didChange:valuesAtIndexes:forKey:` — no Go mapping for 'NSKeyValueChange'
+- `NSObject` `didChangeValueForKey:withSetMutation:usingObjects:` — no Go mapping for 'NSKeyValueSetMutationKind'
+- `NSObject` `forwardInvocation:` — NSInvocation is not on the allowlist (add it to classes or opaque)
+- `NSObject` `instanceMethodForSelector:` — no Go mapping for 'IMP'
+- `NSObject` `instanceMethodSignatureForSelector:` — NSMethodSignature is not on the allowlist (add it to classes or opaque)
+- `NSObject` `keyPathsForValuesAffectingValueForKey:` — NSSet is not on the allowlist (add it to classes or opaque)
+- `NSObject` `methodForSelector:` — no Go mapping for 'IMP'
+- `NSObject` `methodSignatureForSelector:` — NSMethodSignature is not on the allowlist (add it to classes or opaque)
+- `NSObject` `mutableArrayValueForKey:` — NSMutableArray is not on the allowlist (add it to classes or opaque)
+- `NSObject` `mutableArrayValueForKeyPath:` — NSMutableArray is not on the allowlist (add it to classes or opaque)
+- `NSObject` `mutableCopyWithZone:` — no Go mapping for 'struct _NSZone *'
+- `NSObject` `mutableOrderedSetValueForKey:` — NSMutableOrderedSet is not on the allowlist (add it to classes or opaque)
+- `NSObject` `mutableOrderedSetValueForKeyPath:` — NSMutableOrderedSet is not on the allowlist (add it to classes or opaque)
+- `NSObject` `mutableSetValueForKey:` — NSMutableSet is not on the allowlist (add it to classes or opaque)
+- `NSObject` `mutableSetValueForKeyPath:` — NSMutableSet is not on the allowlist (add it to classes or opaque)
+- `NSObject` `observeValueForKeyPath:ofObject:change:context:` — no Go mapping for 'void * _Nullable'
+- `NSObject` `performSelector:onThread:withObject:waitUntilDone:` — NSThread is not on the allowlist (add it to classes or opaque)
+- `NSObject` `performSelector:onThread:withObject:waitUntilDone:modes:` — NSThread is not on the allowlist (add it to classes or opaque)
+- `NSObject` `provideImageData:bytesPerRow:origin::size::userInfo:` — no Go mapping for 'void * _Nonnull'
+- `NSObject` `removeObserver:forKeyPath:context:` — no Go mapping for 'void * _Nullable'
+- `NSObject` `replacementObjectForCoder:` — NSCoder is not on the allowlist (add it to classes or opaque)
+- `NSObject` `replacementObjectForKeyedArchiver:` — NSKeyedArchiver is not on the allowlist (add it to classes or opaque)
+- `NSObject` `setSharedObservers:` — NSKeyValueSharedObserversSnapshot is not on the allowlist (add it to classes or opaque)
+- `NSObject` `validateValue:forKey:error:` — id is not on the allowlist (add it to classes or opaque)
+- `NSObject` `validateValue:forKeyPath:error:` — id is not on the allowlist (add it to classes or opaque)
+- `NSObject` `willChange:valuesAtIndexes:forKey:` — no Go mapping for 'NSKeyValueChange'
+- `NSObject` `willChangeValueForKey:withSetMutation:usingObjects:` — no Go mapping for 'NSKeyValueSetMutationKind'
 - `UIApplication` `@property applicationState` — no Go mapping for 'UIApplicationState'
 - `UIApplication` `@property backgroundRefreshStatus` — no Go mapping for 'UIBackgroundRefreshStatus'
 - `UIApplication` `@property connectedScenes` — NSSet is not on the allowlist (add it to classes or opaque)

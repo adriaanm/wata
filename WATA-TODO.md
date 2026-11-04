@@ -144,6 +144,15 @@ blocks + git log; each entry cites where it was recorded.*
 
 ## sgola-side items that Wata is waiting on (tracked THERE, not here)
 
+- **`WATA-IOS-NATIVE-ACTION-CALLBACK`** — the provisional ee2661c0 compiler
+  passes an erased `sgolaCallable1Func` to a native Go `func(int)` parameter
+  in the iOS action adapter. The report is delivered to the maintainer inbox.
+  Contacts use the existing registered `go.callback` trampoline ABI; verify
+  the direct callback shape before removing its marker. The retained iOS
+  patch/probe queues and TUI conversation/network listings also use the
+  existing ticketed immutable List snapshots.
+
+
 - **`GOMOD-STAGE-NO-MVS`** (filed 2026-08-27, sgola inbox) — sgo's
   go.mod stage errors on a version conflict between two godeps' direct
   requires instead of MVS-resolving (take-the-max, `go mod tidy`'s

@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import sys
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -248,6 +249,21 @@ class Categories(unittest.TestCase):
         self.assertNotIn("somethingElse", self.sels)
 
 
+    def test_explicit_category_filter_collects_properties(self) -> None:
+        target = B.Target.load({"package": "fixture", "out": "unused",
+            "sdk": "fixture", "triple": "fixture", "imports": [],
+            "classes": ["WFBlob"], "category_filters": {"WFBlob": ["Accessible"]}})
+        declaration = {"kind": "ObjCInterfaceDecl", "name": "WFBlob", "inner": []}
+        category = {"kind": "ObjCCategoryDecl", "name": "Accessible",
+            "interface": {"name": "WFBlob"}, "inner": [{"kind": "ObjCPropertyDecl",
+                "name": "accessibilityLabel", "type": {"qualType": "NSString *"}}]}
+        with patch.object(B, "sdk_path", return_value="unused"), patch.object(
+                B, "ast_dump", side_effect=[[declaration], [category]]) as dump:
+            ir = B.load(target, Path("unused"), B.DocIndex())
+        self.assertEqual([call.args[-1] for call in dump.call_args_list], ["WFBlob", "Accessible"])
+        self.assertEqual(ir["classes"][0]["props"][0]["name"], "accessibilityLabel")
+
+
 class AvailabilityDeprecation(unittest.TestCase):
     """API_DEPRECATED expands to AvailabilityAttr nodes that look exactly like
     API_AVAILABLE in the JSON dump; the macro name at the attribute's expansion
@@ -299,6 +315,17 @@ class SelectorCollisions(unittest.TestCase):
     """Two selectors whose Go var names coincide (`setNeedsDisplay` vs
     `setNeedsDisplay:`) would emit a package that does not compile; generation
     must fail loudly instead of leaving that to go vet."""
+
+    def test_embedded_handle_names_are_reserved(self) -> None:
+        ir = {"package": "fixture", "classes": [{"name": "NSObject", "super": "",
+            "props": [], "methods": [
+                {"sel": "class", "instance": False, "ret": {"qualType": "Class"}, "params": []},
+                {"sel": "ID", "instance": True, "ret": {"qualType": "id"}, "params": []}]}]}
+        emitter = B.Emitter(ir)
+        emitter.run()
+        reasons = [r.reason for r in emitter.refusals]
+        self.assertIn("Go name Class taken", reasons)
+        self.assertIn("Go name ID taken", reasons)
 
     def test_colliding_selector_vars_fail_loudly(self) -> None:
         ir = {

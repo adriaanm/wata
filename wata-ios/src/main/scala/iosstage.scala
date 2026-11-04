@@ -87,7 +87,10 @@ object IosStage:
    *  patch list, not a list of frames: scripts concatenate soundly (each is
    *  written against the tree the previous ones produced), and a whole-tree
    *  handoff IS a root `PSet` in the patch vocabulary. */
-  private val pendingC: sgo.Atomic[List[Patch]] = sgo.atomic(Nil)
+  // WORKAROUND [SYNCHRONIZER-FAMILY-ELEMENT-CARRIER]: keep the List in a
+  // monomorphic snapshot until Atomic[List[Patch]] update compiles directly.
+  private case class PendingPatches(values: List[Patch])
+  private val pendingC: sgo.Atomic[PendingPatches] = sgo.atomic(PendingPatches(Nil))
 
   /** the windowed apply trampoline, minted ONCE at module init (the
    *  registration contract: never per-frame). The literal captures nothing —
@@ -121,7 +124,7 @@ object IosStage:
 
   def submit(ps: List[Patch]): Unit =
     if windowedC.get() then
-      val stored = pendingC.update(ms => prependReversed(ps, ms))
+      val stored = pendingC.update(ms => PendingPatches(prependReversed(ps, ms.values)))
       go.iosui.onMain(applyCb)
     else
       // non-windowed: the caller IS the stage's thread — apply inline,
@@ -148,7 +151,7 @@ object IosStage:
   /** the main-queue callback's body: apply everything published, in publish
    *  order. UIKit thread; the pool is the dispatcher's. */
   def drainPending(): Unit =
-    applyScript(ListOps.reverse(pendingC.getAndSet(Nil)))
+    applyScript(ListOps.reverse(pendingC.getAndSet(PendingPatches(Nil)).values))
 
   // ---- mounting and patching (UIKit thread only) ----------------------------
 

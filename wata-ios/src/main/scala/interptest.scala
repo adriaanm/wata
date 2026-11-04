@@ -46,6 +46,7 @@ object InterpTest:
     withPool(() => rootPSetReplacesWholeTree())
     withPool(() => insertOrderIsPaintOrder())
     withPool(() => offscreenRenderProbes())
+    withPool(() => PhoneContacts.test())
     val n = failsC.get()
     if n == 0 then println("interptest: PASS")
     else println("interptest: FAIL (" + n + ")")

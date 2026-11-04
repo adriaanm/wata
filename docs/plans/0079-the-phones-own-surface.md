@@ -105,6 +105,25 @@ drives the SAME request-transmission path (it already does), gains a haptic on
 transmit-start, and only records directly when no channel exists. There is one
 code path per press, whichever button the user pressed.
 
+The native conversation also needs a reusable audio-control seam: macaudio's
+current `PlayMessage` blocks until a complete PCM buffer finishes and exposes
+neither pause nor playback position. Extend that backend with queued
+pause/resume/stop controls and a thread-safe status/position read. The audio
+owner performs native player operations; the UI never touches its native
+handles. Preserve PlayMessage's completion contract for existing consumers.
+Pause excludes paused time from the watchdog and freezes measured progress;
+stop must not report a clip as heard. The fake backend exercises the same
+control protocol. The Sgola phone controller owns message identity, navigation,
+queued replacement requests and the decision to send a read receipt. A message
+keeps its identity until its completion/cancellation event is drained.
+
+Verify pause/resume, stopped playback, completion after resume, repeated
+sessions and stale-control isolation in backend tests. Native thread probes
+must cover row identity/duration/delivery/stamps, play/pause/progress and the
+hold-to-talk press/release/cancel path; the existing PushToTalk request path
+remains authoritative. Keep simulator audio and real-device session evidence
+separate.
+
 ### 3. The bindings grow to exactly what the surface needs
 
 `tools/bindgen/bindgen.json`'s uikit target gains: `UIScrollView`, `UIControl`,
@@ -154,10 +173,24 @@ unchanged committed compiler pin in its supported cold-frontend mode.
 Plan 0082 records that mode's bootstrap limitation and the separate
 provisional-toolchain checks; this is not a clean upstream fix or repin.
 
-The expanded generated UIKit bindings are present. The native contacts screen,
-its Sgola facade, hierarchy/tap/Dynamic Type probes and Apple runtime gates
-remain to implement and verify. iOS still uses its retained screen copies;
-no phone screen is claimed migrated by the handset's green data gates.
+The native contacts screen and its Sgola facade are implemented. A persistent
+UIScrollView shows Present cards with measured system text, Dynamic Type,
+accessible names/values/button roles and recognizer/VoiceOver activation.
+Standard and maximum accessibility-size simulator tests pass; the fixture's
+content grows from 327 to 793 points. Screenshots were inspected. Live
+`ios-smoke` logs in, receives Bob's message over sync and opens its conversation
+through the installed native contact action. Generated UIKit vet/cross-build and
+39 generator tests pass. Enrolment (including an inbound message over iroh)
+and push simulator gates pass; the push run needs the existing warm retry
+after a zero-output launch. These checks use the provisional ee2661c0 compiler
+with existing ticketed workarounds; they do not accept a repin.
+
+The retained patch/probe queues and the TUI smoke sender require the existing
+List-snapshot workaround on that compiler. Both clients catch supervised
+errors explicitly. The native callback projection failure was delivered as
+WATA-IOS-NATIVE-ACTION-CALLBACK; the action adapter uses the already supported
+registered-trampoline ABI. Runtime gotchas and ownership are in wata-ios.md.
+Native conversation controls, chrome and copied-file retirement remain open.
 
 ## Out of scope
 

@@ -161,7 +161,8 @@
         "UIGestureRecognizer",
         "UITapGestureRecognizer",
         "UIImpactFeedbackGenerator",
-        "UIFontMetrics"
+        "UIFontMetrics",
+        "NSObject"
       ],
       "enums": [
         "UIViewContentMode",
@@ -180,7 +181,12 @@
         "NSData",
         "NSDictionary",
         "UIViewController"
-      ]
+      ],
+      "category_filters": {
+        "NSObject": [
+          "UIAccessibility"
+        ]
+      }
     },
     {
       "package": "foundation",

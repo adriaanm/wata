@@ -451,3 +451,9 @@ Constraints that shaped the design, and the boundaries it lives inside:
   cgocall path), so a Go version bump can break it until purego catches
   up. Fenced here: the Go version is a pinned-toolchain product, so the
   pair moves in lockstep, never by surprise.
+
+UIKit accessibility categories can live on NSObject under names that omit
+NSObject. A target's `category_filters` maps an allowlisted class to additional
+clang filters; the collector merges those declarations using their actual owner
+and deduplicates members. Embedded handle fields reserve `ID` on instances and
+`Class` on class wrappers; conflicting SDK members remain in REFUSALS.md.
