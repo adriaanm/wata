@@ -51,6 +51,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import iosenv  # noqa: E402
 import simrun  # noqa: E402
+from ios_icons import bundle_icons  # noqa: E402
 
 REPO = HERE.parent
 EMIT = REPO / "wata-ios" / ".sgo" / "wata-ios"
@@ -235,6 +236,7 @@ def bundle():
     if ptt_granted(profile_grants()):
         info["UIBackgroundModes"] = ["audio", "push-to-talk"]
         print("Info.plist: UIBackgroundModes = audio, push-to-talk")
+    info.update(bundle_icons(APP))
     (APP / "Info.plist").write_bytes(plistlib.dumps(info))
     print(f"bundled {APP} (unsigned)")
 

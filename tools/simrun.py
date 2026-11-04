@@ -27,6 +27,8 @@ import threading
 import time
 import zlib
 
+from ios_icons import bundle_icons
+
 MIN_IOS = "17.0"
 DEVICE_TYPE = "com.apple.CoreSimulator.SimDeviceType.iPhone-17"
 DEVICE_NAME = "wata-ios"  # the one simulator device every harness shares
@@ -67,6 +69,7 @@ def bundle(app_path, binary, bundle_id, min_ios=MIN_IOS):
     shutil.copy2(binary, app_path / binary.name)
     info = {
         "CFBundleDevelopmentRegion": "en",
+        "CFBundleDisplayName": "Wata",
         "CFBundleExecutable": binary.name,
         "CFBundleIdentifier": bundle_id,
         "CFBundleInfoDictionaryVersion": "6.0",
@@ -88,6 +91,7 @@ def bundle(app_path, binary, bundle_id, min_ios=MIN_IOS):
         "UIRequiredDeviceCapabilities": ["arm64"],
         "UISupportedInterfaceOrientations": ["UIInterfaceOrientationPortrait"],
     }
+    info.update(bundle_icons(app_path))
     with open(app_path / "Info.plist", "wb") as f:
         plistlib.dump(info, f)
     run(["codesign", "--force", "--sign", "-", "--timestamp=none", str(app_path)])

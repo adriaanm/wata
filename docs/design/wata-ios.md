@@ -7,6 +7,17 @@ adapters expose native mechanisms; Sgola owns layout, identity and behavior.
 The app links core, json and wataclient. It has no wataui dependency, bitmap
 screen bodies, retained semantic stage, handset settings applets or keypad.
 
+## App icon
+
+`wata-ios/AppIcon.png` is the committed 1024-pixel icon master, adapted from
+the existing handset artwork with a warm cream background. The master is
+square RGB with no alpha channel; iOS applies its own corner mask.
+
+`tools/ios_icons.py` packages 20, 29, 40 and 60-point iPhone PNGs at 2x and
+3x and returns their `CFBundleIcons` metadata. Both `simrun.bundle` and
+`ios-device.py` include those files and metadata before signing, so simulator
+and device builds show the same artwork. The Home Screen label is Wata.
+
 ## Native screen boundary (plan 0079)
 
 The contacts screen is native. `PhoneContacts` consumes `Present.cards` from

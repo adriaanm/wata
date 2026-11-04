@@ -1,6 +1,6 @@
 # 0083 — iOS app icon
 
-status: accepted
+status: done
 
 ## Decision
 
@@ -31,6 +31,17 @@ PNGs have no alpha channel, and that the simulator bundle's signature verifies.
 Install that bundle in the existing custom simulator and inspect its Home
 Screen icon. Reuse the current simulator executable: this change affects only
 bundle resources and metadata. Confirm the macOS renderer stays unchanged.
+
+## Results
+
+The master and all eight renditions are RGB without alpha, at their expected
+dimensions. Both `just ios-interptest --only bundle` and
+`just ios-device --only bundle` include the icon files and metadata. The
+simulator bundle passes `codesign --verify --strict`. Installing it in the
+existing custom simulator shows the cream handset icon in Home Screen search
+under Wata. The macOS renderer and artwork are unchanged. No application
+binary rebuild, full runtime gate or physical-device installation was needed
+or performed for this resource change.
 
 ## Out of scope
 
